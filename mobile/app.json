@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Reading Flow",
+    "slug": "reading-flow",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "com.readingflow.app",
+    "splash": {
+      "backgroundColor": "#F5F3EF"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.readingflow.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F5F3EF"
+      },
+      "package": "com.readingflow.app"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-splash-screen",
+      "expo-web-browser"
+    ]
+  }
+}
