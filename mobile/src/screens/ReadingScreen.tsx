@@ -1,0 +1,377 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Animated,
+  StatusBar,
+  Platform,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import * as Haptics from 'expo-haptics';
+import { SessionStackParamList } from '../types';
+import { Colors, Typography, Spacing, Radii } from '../constants/theme';
+import { useSessionStore } from '../store';
+import { SAMPLE_QUESTIONS } from '../constants/passages';
+import { ProgressBar } from '../components/common';
+import { useTimer } from '../hooks/useTimer';
+import { formatTimeClock } from '../utils/scoring';
+
+type Nav = NativeStackNavigationProp<SessionStackParamList>;
+type Route = RouteProp<SessionStackParamList, 'Reading'>;
+
+const AUTO_SAVE_INTERVAL = 10;
+
+// Font size presets
+const FONT_SIZES = [15, 17, 19, 21] as const;
+type FontSizeIndex = 0 | 1 | 2 | 3;
+
+export default function ReadingScreen() {
+  const navigation = useNavigation<Nav>();
+  const route = useRoute<Route>();
+  const { passage } = route.params;
+  const insets = useSafeAreaInsets();
+
+  const { startSession, endSession, pauseSession, resumeSession, autoSave, clearAutoSave } = useSessionStore();
+  const { elapsed, isPaused, isRunning, start, toggle, stop } = useTimer();
+
+  const [scrollProgress, setScrollProgress]   = useState(0);
+  const [showControls, setShowControls]         = useState(true);
+  const [reachedEnd, setReachedEnd]             = useState(false);
+  const [fontSizeIdx, setFontSizeIdx]           = useState<FontSizeIndex>(1);
+  const [showFontPanel, setShowFontPanel]       = useState(false);
+
+  const fadeAnim         = useRef(new Animated.Value(0)).current;
+  const controlsOpacity  = useRef(new Animated.Value(1)).current;
+  const fontPanelOpacity = useRef(new Animated.Value(0)).current;
+  const hideTimer        = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoSave     = useRef(0);
+
+  // Fade in passage and start session
+  useEffect(() => {
+    Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start(() => {
+      startSession();
+      start();
+    });
+    return () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, []);
+
+  // Auto-hide controls
+  const scheduleHideControls = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      if (!isPaused) {
+        Animated.timing(controlsOpacity, { toValue: 0, duration: 600, useNativeDriver: true }).start();
+        setShowControls(false);
+        setShowFontPanel(false);
+      }
+    }, 4000);
+  }, [isPaused]);
+
+  useEffect(() => { scheduleHideControls(); }, []);
+
+  const showControlsNow = useCallback(() => {
+    Animated.timing(controlsOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    setShowControls(true);
+    scheduleHideControls();
+  }, [scheduleHideControls]);
+
+  // Auto-save
+  useEffect(() => {
+    if (elapsed > 0 && elapsed - lastAutoSave.current >= AUTO_SAVE_INTERVAL) {
+      lastAutoSave.current = elapsed;
+      autoSave(elapsed, scrollProgress);
+    }
+  }, [elapsed]);
+
+  // Sync pause
+  useEffect(() => {
+    if (isPaused) {
+      pauseSession();
+      Animated.timing(controlsOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+      setShowControls(true);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    } else {
+      resumeSession();
+      scheduleHideControls();
+    }
+  }, [isPaused]);
+
+  // Font panel animation
+  useEffect(() => {
+    Animated.timing(fontPanelOpacity, {
+      toValue: showFontPanel ? 1 : 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+  }, [showFontPanel]);
+
+  const handleFinished = async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const timeTaken = stop();
+    endSession();
+    await clearAutoSave();
+    const questions = SAMPLE_QUESTIONS[passage.id] ?? [];
+    navigation.replace('Comprehension', { passage, questions, timeTaken });
+  };
+
+  const handleExit = () => {
+    stop();
+    endSession();
+    clearAutoSave();
+    navigation.goBack();
+  };
+
+  const handleTogglePause = async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    toggle();
+  };
+
+  const handleScroll = (e: any) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const maxScroll = contentSize.height - layoutMeasurement.height;
+    if (maxScroll <= 0) return;
+    const clamped = Math.min(Math.max(contentOffset.y / maxScroll, 0), 1);
+    setScrollProgress(clamped);
+    if (clamped >= 0.95 && !reachedEnd) {
+      setReachedEnd(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  };
+
+  const cycleFontSize = () => {
+    setFontSizeIdx(prev => ((prev + 1) % FONT_SIZES.length) as FontSizeIndex);
+    Haptics.selectionAsync();
+  };
+
+  const diffColor = passage.difficultyLevel === 'advanced'
+    ? '#D97706'
+    : passage.difficultyLevel === 'intermediate'
+    ? Colors.accent
+    : '#16A34A';
+
+  const fontSize = FONT_SIZES[fontSizeIdx];
+
+  return (
+    <View style={styles.fullScreen}>
+      <StatusBar hidden={Platform.OS === 'ios'} barStyle="dark-content" />
+
+      {/* Reading progress bar — always visible */}
+      <View style={[styles.progressBar, { paddingTop: insets.top }]}>
+        <ProgressBar progress={scrollProgress} height={3} color={diffColor} animated={false} />
+      </View>
+
+      {/* Top controls */}
+      <Animated.View
+        style={[styles.topBar, { opacity: controlsOpacity, paddingTop: insets.top + 8 }]}
+        pointerEvents={showControls ? 'auto' : 'none'}
+      >
+        <TouchableOpacity onPress={handleExit} style={styles.iconBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <Text style={styles.exitText}>✕</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={handleTogglePause} style={styles.timerBtn} activeOpacity={0.8}>
+          <Text style={styles.timerText}>{formatTimeClock(elapsed)}</Text>
+          {isPaused && (
+            <View style={styles.pausedBadge}>
+              <Text style={styles.pausedText}>PAUSED</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => { setShowFontPanel(p => !p); showControlsNow(); }} style={styles.iconBtn}>
+          <Text style={styles.fontSizeIcon}>Aa</Text>
+        </TouchableOpacity>
+      </Animated.View>
+
+      {/* Font size panel */}
+      <Animated.View
+        style={[styles.fontPanel, { opacity: fontPanelOpacity, paddingTop: insets.top + 56 }]}
+        pointerEvents={showFontPanel && showControls ? 'auto' : 'none'}
+      >
+        <View style={styles.fontPanelInner}>
+          {FONT_SIZES.map((size, i) => (
+            <TouchableOpacity
+              key={size}
+              style={[styles.fontBtn, fontSizeIdx === i && styles.fontBtnActive]}
+              onPress={() => { setFontSizeIdx(i as FontSizeIndex); Haptics.selectionAsync(); }}
+            >
+              <Text style={[styles.fontBtnText, { fontSize: size - 4 }, fontSizeIdx === i && styles.fontBtnTextActive]}>
+                Aa
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Animated.View>
+
+      {/* Tap anywhere to reveal controls */}
+      <TouchableOpacity
+        style={StyleSheet.absoluteFillObject}
+        onPress={showControlsNow}
+        activeOpacity={1}
+      />
+
+      {/* Passage */}
+      <Animated.ScrollView
+        style={[styles.scroll, { opacity: fadeAnim }]}
+        contentContainerStyle={[
+          styles.textContent,
+          { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 120 },
+        ]}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={handleScroll}
+        scrollEnabled={!isPaused}
+      >
+        <View style={styles.passageHeader}>
+          <Text style={[styles.passageTitle, { fontSize: fontSize + 2 }]}>{passage.title}</Text>
+          <View style={styles.metaRow}>
+            <View style={[styles.diffChip, { backgroundColor: diffColor + '20' }]}>
+              <Text style={[styles.diffChipText, { color: diffColor }]}>{passage.difficultyLevel}</Text>
+            </View>
+            <Text style={styles.metaSep}>·</Text>
+            <Text style={styles.metaText}>{passage.topic}</Text>
+            <Text style={styles.metaSep}>·</Text>
+            <Text style={styles.metaText}>~{passage.estimatedMinutes} min</Text>
+          </View>
+        </View>
+
+        <Text style={[styles.passageText, { fontSize, lineHeight: fontSize * 1.9 }]}>
+          {passage.text}
+        </Text>
+      </Animated.ScrollView>
+
+      {/* Pause overlay */}
+      {isPaused && (
+        <View style={styles.pauseOverlay}>
+          <TouchableOpacity onPress={handleTogglePause} style={styles.resumeButton} activeOpacity={0.85}>
+            <Text style={styles.resumeIcon}>▶</Text>
+            <Text style={styles.resumeText}>Tap to Resume</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Bottom bar */}
+      <Animated.View
+        style={[styles.bottomBar, { opacity: controlsOpacity, paddingBottom: insets.bottom + 8 }]}
+        pointerEvents={showControls ? 'auto' : 'none'}
+      >
+        <TouchableOpacity
+          style={[styles.finishBtn, !reachedEnd && styles.finishBtnDim]}
+          onPress={handleFinished}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.finishBtnText}>
+            {reachedEnd ? "I've Finished Reading →" : 'Read to the end to continue'}
+          </Text>
+        </TouchableOpacity>
+        <Text style={styles.scrollHint}>
+          {reachedEnd ? '✓ End reached' : `${Math.round(scrollProgress * 100)}% read`}
+        </Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fullScreen: { flex: 1, backgroundColor: Colors.background },
+
+  progressBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20 },
+
+  topBar: {
+    position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: Spacing['2xl'], paddingBottom: Spacing.sm,
+    backgroundColor: Colors.background + 'F2',
+  },
+  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  exitText: { fontSize: Typography.fontSizes.base, color: Colors.textSecondary },
+  fontSizeIcon: { fontSize: Typography.fontSizes.sm, color: Colors.textSecondary, fontWeight: Typography.fontWeights.semibold },
+
+  timerBtn: { alignItems: 'center', gap: 2 },
+  timerText: {
+    fontSize: Typography.fontSizes.xl,
+    fontWeight: Typography.fontWeights.bold,
+    color: Colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+  pausedBadge: {
+    backgroundColor: Colors.warningLight, borderRadius: Radii.full,
+    paddingHorizontal: Spacing.sm, paddingVertical: 2,
+  },
+  pausedText: {
+    fontSize: Typography.fontSizes.xs, color: Colors.warning,
+    fontWeight: Typography.fontWeights.bold, letterSpacing: Typography.letterSpacing.wider,
+  },
+
+  // Font panel
+  fontPanel: {
+    position: 'absolute', left: 0, right: 0, zIndex: 15,
+    alignItems: 'flex-end', paddingHorizontal: Spacing['2xl'],
+  },
+  fontPanelInner: {
+    flexDirection: 'row', gap: Spacing.xs,
+    backgroundColor: Colors.surface, borderRadius: Radii.lg,
+    padding: Spacing.xs,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1, shadowRadius: 8, elevation: 6,
+  },
+  fontBtn: {
+    width: 40, height: 36, alignItems: 'center', justifyContent: 'center',
+    borderRadius: Radii.md,
+  },
+  fontBtnActive: { backgroundColor: Colors.primary },
+  fontBtnText: { color: Colors.textSecondary, fontWeight: Typography.fontWeights.medium },
+  fontBtnTextActive: { color: Colors.textInverse },
+
+  scroll: { flex: 1 },
+  textContent: { paddingHorizontal: Spacing['2xl'] },
+
+  passageHeader: { gap: Spacing.sm, marginBottom: Spacing['2xl'] },
+  passageTitle: {
+    fontWeight: Typography.fontWeights.bold,
+    color: Colors.text,
+    letterSpacing: Typography.letterSpacing.tight,
+  },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flexWrap: 'wrap' },
+  diffChip: { paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: Radii.full },
+  diffChipText: { fontSize: Typography.fontSizes.xs, fontWeight: Typography.fontWeights.semibold, textTransform: 'capitalize' },
+  metaSep: { fontSize: Typography.fontSizes.sm, color: Colors.textTertiary },
+  metaText: { fontSize: Typography.fontSizes.sm, color: Colors.textTertiary },
+
+  passageText: { color: Colors.text, fontWeight: '400', letterSpacing: 0.1 },
+
+  pauseOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: Colors.background + 'E8',
+    alignItems: 'center', justifyContent: 'center', zIndex: 30,
+  },
+  resumeButton: {
+    alignItems: 'center', gap: Spacing.md,
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.xl, paddingHorizontal: Spacing['3xl'],
+    borderRadius: Radii.xl,
+  },
+  resumeIcon: { fontSize: 32, color: Colors.textInverse },
+  resumeText: { fontSize: Typography.fontSizes.base, fontWeight: Typography.fontWeights.semibold, color: Colors.textInverse },
+
+  bottomBar: {
+    position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10,
+    alignItems: 'center', gap: Spacing.xs,
+    paddingHorizontal: Spacing['2xl'], paddingTop: Spacing.base,
+    backgroundColor: Colors.background + 'F2',
+    borderTopWidth: 1, borderTopColor: Colors.border,
+  },
+  finishBtn: {
+    width: '100%', backgroundColor: Colors.primary,
+    paddingVertical: Spacing.base, borderRadius: Radii.md, alignItems: 'center',
+  },
+  finishBtnDim: { opacity: 0.45 },
+  finishBtnText: { fontSize: Typography.fontSizes.base, fontWeight: Typography.fontWeights.semibold, color: Colors.textInverse },
+  scrollHint: { fontSize: Typography.fontSizes.xs, color: Colors.textTertiary },
+});
