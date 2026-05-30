@@ -112,7 +112,7 @@ export default function ReadingScreen() {
   }, [showFontPanel]);
 
   const handleFinished = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
     const timeTaken = stop();
     endSession();
     await clearAutoSave();
@@ -128,7 +128,7 @@ export default function ReadingScreen() {
   };
 
   const handleTogglePause = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
     toggle();
   };
 
@@ -256,11 +256,8 @@ export default function ReadingScreen() {
         </View>
       )}
 
-      {/* Bottom bar */}
-      <Animated.View
-        style={[styles.bottomBar, { opacity: controlsOpacity, paddingBottom: insets.bottom + 8 }]}
-        pointerEvents={showControls ? 'auto' : 'none'}
-      >
+      {/* Bottom bar — always visible so the finish button never disappears */}
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 8 }]}>
         <TouchableOpacity
           style={[styles.finishBtn, !reachedEnd && styles.finishBtnDim]}
           onPress={handleFinished}
@@ -273,7 +270,7 @@ export default function ReadingScreen() {
         <Text style={styles.scrollHint}>
           {reachedEnd ? '✓ End reached' : `${Math.round(scrollProgress * 100)}% read`}
         </Text>
-      </Animated.View>
+      </View>
     </View>
   );
 }
