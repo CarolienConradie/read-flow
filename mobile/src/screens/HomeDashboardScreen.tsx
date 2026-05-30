@@ -7,7 +7,7 @@ import {
   Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import * as Haptics from 'expo-haptics';
 import { MainTabParamList } from '../types';
@@ -60,6 +60,15 @@ export default function HomeDashboardScreen() {
     init();
   }, [user?.id]);
 
+  // Re-load goal counts each time the Home tab gains focus so the ring
+  // always reflects sessions completed in the current day (including any
+  // just finished in the Session tab).
+  useFocusEffect(
+    React.useCallback(() => {
+      loadGoal();
+    }, [])
+  );
+
   useEffect(() => {
     if (!isLoading) {
       Animated.parallel([
@@ -81,7 +90,7 @@ export default function HomeDashboardScreen() {
   const milestoneMsg   = useMemo(() => getStreakMilestoneMessage(stats.streak), [stats.streak]);
 
   const handleStartSession = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
     navigation.navigate('Session');
   };
 

@@ -38,6 +38,14 @@ const emptyStats: UserStats = {
   bestGrade: '—',
 };
 
+/** Returns a local-timezone date string like "2026-05-30" — avoids UTC conversion bugs. */
+function localDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function computeStats(sessions: ReadingSession[]): UserStats {
   if (sessions.length === 0) return emptyStats;
 
@@ -54,16 +62,17 @@ function computeStats(sessions: ReadingSession[]): UserStats {
     return GRADE_ORDER.indexOf(g) > GRADE_ORDER.indexOf(best) ? g : best;
   }, 'F');
 
-  // Streak
+  // Streak — use local date strings so UTC+N timezones don't shift the day boundary
   let streak = 0;
   const cursor = new Date();
-  cursor.setHours(0, 0, 0, 0);
+  cursor.setHours(0, 0, 0, 0); // local midnight
   for (let i = 0; i < 365; i++) {
-    const dayStr = cursor.toISOString().split('T')[0];
-    if (sessions.some(x => x.createdAt.startsWith(dayStr))) {
+    const dayStr = localDateStr(cursor);
+    if (sessions.some(x => localDateStr(new Date(x.createdAt)) === dayStr)) {
       streak++;
       cursor.setDate(cursor.getDate() - 1);
     } else if (i === 0) {
+      // Today has no session yet — check yesterday before breaking
       cursor.setDate(cursor.getDate() - 1);
     } else {
       break;
@@ -151,14 +160,18 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
   loadProgress: async (userId) => {
     set({ isLoading: true });
 
-    // 1. Load from AsyncStorage immediately so UI isn't blank
+    // 1. Load from AsyncStorage — fast (~5ms). Clear loading state immediately
+    //    so the UI renders without waiting for the network.
     const cachedRaw = await AsyncStorage.getItem(`${CACHE_KEY}_${userId}`);
     if (cachedRaw) {
       const cached: ReadingSession[] = JSON.parse(cachedRaw);
-      set({ sessions: cached, stats: computeStats(cached) });
+      set({ sessions: cached, stats: computeStats(cached), isLoading: false });
+    } else {
+      set({ isLoading: false }); // New user — show empty state right away
     }
 
-    // 2. Fetch from Firestore for up-to-date / cross-device data
+    // 2. Background Firestore sync — updates UI if fresher data exists,
+    //    but never blocks the screen from showing.
     try {
       const q = query(
         collection(db, 'sessions'),
@@ -169,14 +182,11 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       const snap = await getDocs(q);
       if (!snap.empty) {
         const sessions = snap.docs.map(d => firestoreToSession(d.id, d.data()));
-        // Update cache with latest from Firestore
         await AsyncStorage.setItem(`${CACHE_KEY}_${userId}`, JSON.stringify(sessions));
         set({ sessions, stats: computeStats(sessions) });
       }
     } catch {
       // Firestore unavailable — cached data already displayed, continue offline
-    } finally {
-      set({ isLoading: false });
     }
   },
 

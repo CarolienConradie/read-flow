@@ -30,9 +30,11 @@ interface SessionStore extends SessionState {
 
 const defaultFilters: SessionFilters = { difficulty: 'any', category: 'any' };
 
+// Pre-load the first passage so the Start button is enabled the moment
+// SessionSetupScreen mounts — no useEffect delay required.
 const initialState: SessionState = {
-  currentPassage: null,
-  currentQuestions: [],
+  currentPassage: SAMPLE_PASSAGES[0],
+  currentQuestions: SAMPLE_QUESTIONS[SAMPLE_PASSAGES[0].id] ?? [],
   sessionResult: null,
   isSessionActive: false,
   isPaused: false,

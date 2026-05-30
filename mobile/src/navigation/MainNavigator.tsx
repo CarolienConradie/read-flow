@@ -15,19 +15,33 @@ interface TabIconProps {
   focused: boolean;
 }
 
+const TAB_ICONS: Record<string, string> = {
+  Home: '◉',
+  Session: '▶',
+  Analytics: '◈',
+  Profile: '○',
+};
+
+const TAB_DISPLAY: Record<string, string> = {
+  Home: 'Home',
+  Session: 'Session',
+  Analytics: 'Stats',
+  Profile: 'Profile',
+};
+
 function TabIcon({ label, focused }: TabIconProps) {
-  const icons: Record<string, string> = {
-    Home: '◉',
-    Session: '▶',
-    Analytics: '◈',
-    Profile: '○',
-  };
   return (
     <View style={styles.tabIcon}>
       <Text style={[styles.iconText, focused && styles.iconTextActive]}>
-        {icons[label] ?? '●'}
+        {TAB_ICONS[label] ?? '●'}
       </Text>
-      <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>{label}</Text>
+      <Text
+        style={[styles.tabLabel, focused && styles.tabLabelActive]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {TAB_DISPLAY[label] ?? label}
+      </Text>
     </View>
   );
 }
@@ -85,6 +99,7 @@ const styles = StyleSheet.create({
   tabIcon: {
     alignItems: 'center',
     gap: 3,
+    width: 64,
   },
   iconText: {
     fontSize: 16,
@@ -94,9 +109,10 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   tabLabel: {
-    fontSize: Typography.fontSizes.xs,
+    fontSize: 10,
     color: Colors.textTertiary,
     fontWeight: Typography.fontWeights.medium,
+    textAlign: 'center',
   },
   tabLabelActive: {
     color: Colors.primary,
