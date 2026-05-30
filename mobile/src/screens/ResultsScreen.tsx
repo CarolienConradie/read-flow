@@ -81,14 +81,23 @@ export default function ResultsScreen() {
   useEffect(() => {
     // Save + haptic feedback
     const init = async () => {
-      if (user && currentPassage) {
-        await saveSession(result, currentPassage.id, user.id);
-        await recordSession();
-      }
-      const haptic = result.grade === 'S' || result.grade === 'A'
-        ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-        : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      await haptic;
+      // Save session stats (requires auth + passage)
+      try {
+        if (user && currentPassage) {
+          await saveSession(result, currentPassage.id, user.id);
+        }
+      } catch { /* non-critical — in-memory stats already updated */ }
+
+      // Always count toward today's daily goal — runs even if saveSession failed
+      try { await recordSession(); } catch {}
+
+      // Haptics
+      try {
+        const haptic = result.grade === 'S' || result.grade === 'A'
+          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+          : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        await haptic;
+      } catch {}
     };
     init();
 

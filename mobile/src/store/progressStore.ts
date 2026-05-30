@@ -136,8 +136,10 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
     // Optimistic local update first so UI responds instantly
     set({ sessions: updated, stats: computeStats(updated) });
 
-    // Persist to AsyncStorage cache
-    await AsyncStorage.setItem(`${CACHE_KEY}_${userId}`, JSON.stringify(updated));
+    // Persist to AsyncStorage cache (non-critical — optimistic update already applied)
+    try {
+      await AsyncStorage.setItem(`${CACHE_KEY}_${userId}`, JSON.stringify(updated));
+    } catch { /* silently ignore — data is live in memory */ }
 
     // Write to Firestore (non-blocking — failure doesn't break the session)
     try {
