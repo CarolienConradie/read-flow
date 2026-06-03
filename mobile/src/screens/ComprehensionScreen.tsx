@@ -20,7 +20,7 @@ type Route = RouteProp<SessionStackParamList, 'Comprehension'>;
 export default function ComprehensionScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const { passage, questions, timeTaken } = route.params;
+  const { passage, questions, timeTaken, telemetry } = route.params;
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -42,7 +42,8 @@ export default function ComprehensionScreen() {
       timeTaken,
       correct,
       questions.length,
-      passage.difficultyLevel
+      passage.difficultyLevel,
+      telemetry
     );
 
     setTimeout(() => {

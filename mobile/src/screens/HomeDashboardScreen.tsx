@@ -174,9 +174,9 @@ export default function HomeDashboardScreen() {
         {/* ── Stats ─────────────────────────────── */}
         <View style={styles.statsRow}>
           <StatCard
-            label="Avg Speed"
-            value={stats.averageWpm || '—'}
-            unit={stats.averageWpm ? 'wpm' : undefined}
+            label="Effective Speed"
+            value={stats.averageEffectiveWpm || '—'}
+            unit={stats.averageEffectiveWpm ? 'wpm' : undefined}
             accentColor={Colors.accent}
           />
           <StatCard

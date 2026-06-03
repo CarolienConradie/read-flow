@@ -50,9 +50,16 @@ export default function ReadingScreen() {
   const hideTimer        = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAutoSave     = useRef(0);
 
+  // ── Reading telemetry (Phase 1) ──
+  const sessionStartedAt    = useRef(0);   // ms timestamp when the timer started
+  const timeToFirstScrollMs = useRef(0);   // captured once, on the first real scroll
+  const regressionsRef      = useRef(0);   // count of meaningful scroll-backs (re-reading)
+  const lastProgressRef     = useRef(0);   // last scroll progress, to detect backward moves
+
   // Fade in passage and start session
   useEffect(() => {
     Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start(() => {
+      sessionStartedAt.current = Date.now();
       startSession();
       start();
     });
@@ -117,7 +124,11 @@ export default function ReadingScreen() {
     endSession();
     await clearAutoSave();
     const questions = SAMPLE_QUESTIONS[passage.id] ?? [];
-    navigation.replace('Comprehension', { passage, questions, timeTaken });
+    const telemetry = {
+      regressions: regressionsRef.current,
+      timeToFirstScrollMs: timeToFirstScrollMs.current,
+    };
+    navigation.replace('Comprehension', { passage, questions, timeTaken, telemetry });
   };
 
   const handleExit = () => {
@@ -137,10 +148,21 @@ export default function ReadingScreen() {
     const maxScroll = contentSize.height - layoutMeasurement.height;
     if (maxScroll <= 0) return;
     const clamped = Math.min(Math.max(contentOffset.y / maxScroll, 0), 1);
+
+    // Telemetry: time from session start to first real scroll
+    if (timeToFirstScrollMs.current === 0 && clamped > 0.01 && sessionStartedAt.current > 0) {
+      timeToFirstScrollMs.current = Date.now() - sessionStartedAt.current;
+    }
+    // Telemetry: count meaningful scroll-backs (a positive signal of careful reading)
+    if (clamped < lastProgressRef.current - 0.03) {
+      regressionsRef.current += 1;
+    }
+    lastProgressRef.current = clamped;
+
     setScrollProgress(clamped);
     if (clamped >= 0.95 && !reachedEnd) {
       setReachedEnd(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
     }
   };
 
