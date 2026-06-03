@@ -89,6 +89,24 @@ export interface SessionFilters {
   category: PassageCategory | 'any';
 }
 
+/**
+ * A spaced-repetition review card — one per comprehension question the user has read.
+ * The question is denormalised so reviews are self-contained (SM-2 scheduling fields).
+ */
+export interface ReviewItem {
+  questionId: string;
+  passageId: string;
+  passageTitle: string;
+  question: Question;
+  ease: number;            // SM-2 easiness factor
+  interval: number;        // days until the next review
+  repetitions: number;     // consecutive correct reviews
+  lapses: number;          // times answered wrong
+  due: string;             // local 'YYYY-MM-DD'
+  lastReviewed: string | null;
+  createdAt: string;
+}
+
 export interface AuthState {
   user: User | null;
   token: string | null;
