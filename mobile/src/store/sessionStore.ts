@@ -16,6 +16,8 @@ interface SessionStore extends SessionState {
   setFilters: (filters: Partial<SessionFilters>) => void;
   loadPassages: () => Promise<void>;
   loadPassage: (passageId?: string) => void;
+  advancePassage: () => void;
+  setRecentPassageIds: (ids: string[]) => void;
   getFilteredPassages: () => Passage[];
   startSession: () => void;
   pauseSession: () => void;
@@ -38,6 +40,7 @@ const initialState: SessionState = {
   questionsByPassage: SAMPLE_QUESTIONS,
   currentPassage: SAMPLE_PASSAGES[0],
   currentQuestions: SAMPLE_QUESTIONS[SAMPLE_PASSAGES[0].id] ?? [],
+  recentPassageIds: [],
   sessionResult: null,
   isSessionActive: false,
   isPaused: false,
@@ -56,12 +59,35 @@ function filterPassages(passages: Passage[], filters: SessionFilters): Passage[]
   });
 }
 
+/**
+ * Choose the next passage to show: prefer one not read recently (and never the
+ * one we're avoiding, e.g. the one just read). If every candidate has been read
+ * recently, fall back to the least-recently-read so the library still rotates
+ * instead of repeating — this stops "Read Another" handing back the same piece
+ * (and re-showing questions you'd start to memorise).
+ */
+function pickNext(pool: Passage[], recentIds: string[], avoidId?: string): Passage {
+  const fresh = pool.filter((p) => p.id !== avoidId && !recentIds.includes(p.id));
+  if (fresh.length > 0) return fresh[Math.floor(Math.random() * fresh.length)];
+
+  const candidates = pool.filter((p) => p.id !== avoidId);
+  const arr = candidates.length > 0 ? candidates : pool;
+  // recentIds is most-recent-first → a larger index (or absence) means read longer ago.
+  const age = (id: string) => {
+    const i = recentIds.indexOf(id);
+    return i === -1 ? Infinity : i;
+  };
+  return [...arr].sort((a, b) => age(b.id) - age(a.id))[0];
+}
+
 export const useSessionStore = create<SessionStore>((set, get) => ({
   ...initialState,
 
   setFilters: (filters) => {
     set((s) => ({ filters: { ...s.filters, ...filters } }));
   },
+
+  setRecentPassageIds: (ids) => set({ recentPassageIds: ids }),
 
   // Refresh the passage library from Firestore (falls back to cache/bundle).
   // Safe to call on every SessionSetup mount — never blocks or breaks the UI.
@@ -72,12 +98,14 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       set({ passages, questionsByPassage });
 
       // Make sure currentPassage still exists in the (possibly refreshed) library.
-      const { currentPassage, filters } = get();
+      const { currentPassage, filters, recentPassageIds } = get();
       const stillThere = currentPassage && passages.some((p) => p.id === currentPassage.id);
       if (!stillThere) {
         const pool = filterPassages(passages, filters);
-        const next = (pool.length > 0 ? pool : passages)[0];
-        set({ currentPassage: next, currentQuestions: questionsByPassage[next.id] ?? [] });
+        if (pool.length > 0) {
+          const next = pickNext(pool, recentPassageIds, undefined);
+          set({ currentPassage: next, currentQuestions: questionsByPassage[next.id] ?? [] });
+        }
       }
     } catch {
       // Offline / no content — bundled fallback already in place.
@@ -89,20 +117,28 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     return filterPassages(passages, filters);
   },
 
+  // Pick a fresh passage to read next (respects filters, avoids the current one
+  // and recently-read ones). Used by Shuffle, "Read Another", and stale-current sync.
+  advancePassage: () => {
+    const { passages, filters, recentPassageIds, currentPassage, questionsByPassage } = get();
+    const pool = filterPassages(passages, filters);
+    if (pool.length === 0) return;
+    const next = pickNext(pool, recentPassageIds, currentPassage?.id);
+    set({ currentPassage: next, currentQuestions: questionsByPassage[next.id] ?? [], sessionResult: null });
+  },
+
   loadPassage: (passageId) => {
-    const { passages, questionsByPassage } = get();
-    let passage: Passage;
-    if (passageId) {
-      passage = passages.find((p) => p.id === passageId)
-        ?? get().getFilteredPassages()[0]
-        ?? passages[0];
-    } else {
-      const pool = get().getFilteredPassages();
-      const source = pool.length > 0 ? pool : passages;
-      passage = source[Math.floor(Math.random() * source.length)];
+    // No id → pick the next fresh passage. Explicit id → load exactly that one
+    // (e.g. the user tapped a specific passage in the list).
+    if (!passageId) {
+      get().advancePassage();
+      return;
     }
-    const questions = questionsByPassage[passage.id] ?? [];
-    set({ currentPassage: passage, currentQuestions: questions, sessionResult: null });
+    const { passages, questionsByPassage } = get();
+    const passage = passages.find((p) => p.id === passageId)
+      ?? get().getFilteredPassages()[0]
+      ?? passages[0];
+    set({ currentPassage: passage, currentQuestions: questionsByPassage[passage.id] ?? [], sessionResult: null });
   },
 
   startSession: () => {
@@ -174,15 +210,19 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
 
   resetSession: () => {
-    // Preserve the loaded library + the user's filters; pick a fresh currentPassage.
-    const { passages, questionsByPassage, filters } = get();
+    // Preserve the library, filters and recent-read history; advance to a fresh
+    // passage (never the one just read) so "Read Another" doesn't repeat it.
+    const { passages, questionsByPassage, filters, recentPassageIds, currentPassage } = get();
     const pool = filterPassages(passages, filters);
-    const next = (pool.length > 0 ? pool : passages)[0] ?? SAMPLE_PASSAGES[0];
+    const next = pool.length > 0
+      ? pickNext(pool, recentPassageIds, currentPassage?.id)
+      : (passages[0] ?? SAMPLE_PASSAGES[0]);
     set({
       ...initialState,
       passages,
       questionsByPassage,
       filters,
+      recentPassageIds,
       currentPassage: next,
       currentQuestions: next ? (questionsByPassage[next.id] ?? []) : [],
     });
