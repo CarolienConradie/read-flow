@@ -1,0 +1,124 @@
+import { create } from 'zustand';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Question, ReviewItem } from '../types';
+import { todayStr, addDaysStr, isDue } from '../utils/dates';
+
+// Spaced-repetition retention layer (free, client-side, offline).
+// After a passage is read, its comprehension questions become review cards that
+// resurface on a spacing schedule (a simplified SM-2). Re-testing days later is
+// what converts "I read it" into "I remember it" — the testing + spacing effects.
+
+const STORAGE_KEY = '@readflow_reviews';
+
+const START_EASE = 2.5;
+const MIN_EASE = 1.3;
+const MAX_EASE = 2.8;
+
+interface ReviewState {
+  items: Record<string, ReviewItem>; // keyed by questionId
+  loaded: boolean;
+  loadReviews: (userId: string) => Promise<void>;
+  enqueuePassage: (
+    passageId: string,
+    passageTitle: string,
+    questions: Question[],
+    userId: string,
+  ) => Promise<void>;
+  gradeItem: (questionId: string, correct: boolean, userId: string) => Promise<void>;
+  getDueItems: () => ReviewItem[];
+  getDueCount: () => number;
+  getTotalCount: () => number;
+}
+
+const keyFor = (userId: string) => `${STORAGE_KEY}_${userId}`;
+
+async function persist(userId: string, items: Record<string, ReviewItem>) {
+  try {
+    await AsyncStorage.setItem(keyFor(userId), JSON.stringify(items));
+  } catch {
+    // non-critical — state is live in memory
+  }
+}
+
+export const useReviewStore = create<ReviewState>((set, get) => ({
+  items: {},
+  loaded: false,
+
+  loadReviews: async (userId) => {
+    try {
+      const raw = await AsyncStorage.getItem(keyFor(userId));
+      set({ items: raw ? JSON.parse(raw) : {}, loaded: true });
+    } catch {
+      set({ items: {}, loaded: true });
+    }
+  },
+
+  // Schedule a freshly-read passage's questions for future review. Existing items
+  // are left untouched so re-reading never resets progress.
+  enqueuePassage: async (passageId, passageTitle, questions, userId) => {
+    const items = { ...get().items };
+    const today = todayStr();
+    let added = 0;
+
+    for (const q of questions) {
+      if (items[q.id]) continue;
+      items[q.id] = {
+        questionId: q.id,
+        passageId,
+        passageTitle,
+        question: q,
+        ease: START_EASE,
+        interval: 0,
+        repetitions: 0,
+        lapses: 0,
+        due: addDaysStr(today, 1), // first spaced review tomorrow
+        lastReviewed: null,
+        createdAt: today,
+      };
+      added++;
+    }
+
+    if (added > 0) {
+      set({ items });
+      await persist(userId, items);
+    }
+  },
+
+  // Apply a simplified SM-2 update after a review answer.
+  gradeItem: async (questionId, correct, userId) => {
+    const items = { ...get().items };
+    const item = items[questionId];
+    if (!item) return;
+    const today = todayStr();
+
+    let { ease, interval, repetitions, lapses } = item;
+    if (correct) {
+      if (repetitions === 0) interval = 1;
+      else if (repetitions === 1) interval = 3;
+      else interval = Math.round(interval * ease);
+      repetitions += 1;
+      ease = Math.min(MAX_EASE, ease + 0.1);
+    } else {
+      repetitions = 0;
+      interval = 1; // see it again tomorrow
+      lapses += 1;
+      ease = Math.max(MIN_EASE, ease - 0.2);
+    }
+
+    items[questionId] = {
+      ...item,
+      ease,
+      interval,
+      repetitions,
+      lapses,
+      due: addDaysStr(today, interval),
+      lastReviewed: today,
+    };
+    set({ items });
+    await persist(userId, items);
+  },
+
+  getDueItems: () => Object.values(get().items).filter((it) => isDue(it.due)),
+  getDueCount: () => Object.values(get().items).filter((it) => isDue(it.due)).length,
+  getTotalCount: () => Object.keys(get().items).length,
+}));

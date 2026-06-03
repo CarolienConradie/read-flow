@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import * as Haptics from 'expo-haptics';
 import { MainTabParamList } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
-import { useAuthStore, useProgressStore } from '../store';
+import { useAuthStore, useProgressStore, useReviewStore } from '../store';
 import { useGoalStore } from '../store/goalStore';
 import { Card, StatCard, WpmChart } from '../components/common';
 import DailyGoalRing from '../components/common/DailyGoalRing';
@@ -21,6 +21,8 @@ import { WPM_BENCHMARKS } from '../constants';
 import { computeAnalytics } from '../utils/analytics';
 import { getMotivationalMessage, getStreakMilestoneMessage, timeGreeting } from '../utils/motivationalMessages';
 import { recommendDifficulty } from '../utils/adaptiveDifficulty';
+import { isDue } from '../utils/dates';
+import ReviewSession from './ReviewSession';
 
 type Nav = BottomTabNavigationProp<MainTabParamList>;
 
@@ -48,6 +50,14 @@ export default function HomeDashboardScreen() {
   const { user } = useAuthStore();
   const { stats, sessions, loadProgress, isLoading } = useProgressStore();
   const { goal, todaySessions, todayCompleted, loadGoal, getTodayProgress } = useGoalStore();
+  const reviewItems = useReviewStore((s) => s.items);
+  const loadReviews = useReviewStore((s) => s.loadReviews);
+  const [reviewing, setReviewing] = useState(false);
+
+  const dueCount = useMemo(
+    () => Object.values(reviewItems).filter((it) => isDue(it.due)).length,
+    [reviewItems],
+  );
 
   const fadeAnim  = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(16)).current;
@@ -56,6 +66,7 @@ export default function HomeDashboardScreen() {
     const init = async () => {
       if (user?.id) await loadProgress(user.id);
       await loadGoal();
+      if (user?.id) await loadReviews(user.id);
     };
     init();
   }, [user?.id]);
@@ -66,7 +77,8 @@ export default function HomeDashboardScreen() {
   useFocusEffect(
     React.useCallback(() => {
       loadGoal();
-    }, [])
+      if (user?.id) loadReviews(user.id);
+    }, [user?.id])
   );
 
   useEffect(() => {
@@ -93,6 +105,10 @@ export default function HomeDashboardScreen() {
     try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
     navigation.navigate('Session');
   };
+
+  if (reviewing) {
+    return <ReviewSession onClose={() => setReviewing(false)} />;
+  }
 
   if (isLoading) {
     return (
@@ -149,6 +165,20 @@ export default function HomeDashboardScreen() {
             <Text style={styles.ctaArrowText}>→</Text>
           </View>
         </TouchableOpacity>
+
+        {/* ── Review due ────────────────────────── */}
+        {dueCount > 0 && (
+          <TouchableOpacity style={styles.reviewCard} onPress={() => setReviewing(true)} activeOpacity={0.85}>
+            <View style={styles.reviewIcon}>
+              <Text style={styles.reviewIconText}>🧠</Text>
+            </View>
+            <View style={styles.reviewBody}>
+              <Text style={styles.reviewTitle}>{dueCount} {dueCount === 1 ? 'card' : 'cards'} due for review</Text>
+              <Text style={styles.reviewSub}>Lock in what you've read — a quick memory check.</Text>
+            </View>
+            <Text style={styles.reviewArrow}>→</Text>
+          </TouchableOpacity>
+        )}
 
         {/* ── Adaptive recommendation ───────────── */}
         {recommendation && (
@@ -324,6 +354,21 @@ const styles = StyleSheet.create({
     borderRadius: Radii.full, alignItems: 'center', justifyContent: 'center', marginLeft: Spacing.md,
   },
   ctaArrowText: { fontSize: Typography.fontSizes.lg, color: Colors.textInverse },
+
+  reviewCard: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.md,
+    backgroundColor: Colors.accentLight, borderRadius: Radii.xl,
+    padding: Spacing.lg, borderWidth: 1, borderColor: Colors.accent + '40',
+  },
+  reviewIcon: {
+    width: 40, height: 40, borderRadius: Radii.full,
+    backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center',
+  },
+  reviewIconText: { fontSize: 20 },
+  reviewBody: { flex: 1, gap: 2 },
+  reviewTitle: { fontSize: Typography.fontSizes.base, fontWeight: Typography.fontWeights.semibold, color: Colors.accentDark },
+  reviewSub: { fontSize: Typography.fontSizes.sm, color: Colors.textSecondary },
+  reviewArrow: { fontSize: Typography.fontSizes.lg, color: Colors.accent },
 
   recommendCard: {
     backgroundColor: Colors.surface, borderRadius: Radii.md,

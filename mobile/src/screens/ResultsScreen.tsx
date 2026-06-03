@@ -13,7 +13,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import { SessionStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
-import { useAuthStore, useProgressStore, useSessionStore } from '../store';
+import { useAuthStore, useProgressStore, useSessionStore, useReviewStore } from '../store';
 import { useGoalStore } from '../store/goalStore';
 import {
   getWpmFeedback,
@@ -68,8 +68,9 @@ export default function ResultsScreen() {
   const { result, passageTitle } = route.params;
   const { user } = useAuthStore();
   const { saveSession, stats } = useProgressStore();
-  const { currentPassage, resetSession } = useSessionStore();
+  const { currentPassage, currentQuestions, resetSession } = useSessionStore();
   const { recordSession } = useGoalStore();
+  const { enqueuePassage } = useReviewStore();
 
   const fadeAnim  = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(28)).current;
@@ -92,6 +93,13 @@ export default function ResultsScreen() {
         } catch { /* non-critical — in-memory stats already updated */ }
 
         try { await recordSession(); } catch {}
+
+        // Turn this passage's questions into spaced-repetition review cards.
+        try {
+          if (user && currentPassage) {
+            await enqueuePassage(currentPassage.id, currentPassage.title, currentQuestions, user.id);
+          }
+        } catch {}
       }
 
       // Haptics
