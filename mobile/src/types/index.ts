@@ -98,6 +98,8 @@ export interface AuthState {
 }
 
 export interface SessionState {
+  passages: Passage[];                              // the loaded library (Firestore or bundled)
+  questionsByPassage: Record<string, Question[]>;   // questions keyed by passage id
   currentPassage: Passage | null;
   currentQuestions: Question[];
   sessionResult: SessionResult | null;
