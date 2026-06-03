@@ -1,0 +1,31 @@
+# ReadFlow
+
+**Read better, remember more.** ReadFlow is a mobile app for building a daily reading practice that
+improves comprehension and retention — with reading speed as an honest byproduct, not a vanity number.
+
+It's a 10-minute-a-day workout for your reading brain: read a short passage, prove you understood it,
+and let spaced repetition bring the key ideas back over the following days so they actually stick.
+
+## What's in v1
+
+- **An honest speed metric.** The headline number is **Effective WPM** (speed × comprehension). Scroll
+  to the bottom without reading and the app catches it *before* the quiz — no fake scores.
+- **A real content library.** 30 original passages across science, psychology, lifestyle, history, and
+  economics, each with 5 comprehension questions — and it never hands you the same piece twice in a row.
+- **A retention layer.** After you read, the passage's questions become spaced-repetition review cards
+  that resurface on a schedule (a simplified SM-2). This is the part that turns "I read it" into "I
+  remember it."
+- **A habit loop.** Daily goal ring, streak, a weekly review ritual, and local reminders.
+- **100% free tier.** No paid infrastructure and no paid features in v1.
+
+## Tech at a glance
+
+| Layer | Choice |
+|---|---|
+| App | Expo (React Native), TypeScript |
+| State | Zustand stores, offline-first (AsyncStorage) |
+| Auth + data | Firebase (Auth + Firestore), client-direct |
+| Charts | `react-native-svg` (hand-built) |
+
+Start with **[How it works](/how-it-works)** for the product mechanics, **[Architecture](/architecture)**
+for the engineering, or **[Design tokens](/design-tokens)** to see the live design system.

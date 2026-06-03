@@ -1,0 +1,66 @@
+# Architecture
+
+## Stack
+
+- **Expo / React Native + TypeScript** — managed workflow, runs in Expo Go for development.
+- **Firebase, client-direct** — Firebase Auth + Firestore are called straight from the app (no custom
+  API server). Auth tokens live in the client; sessions sync to Firestore.
+- **Zustand** — small global stores, each offline-first.
+- **react-native-svg** — charts (WPM trend, comprehension, consistency heatmap, goal ring) are
+  hand-built, no charting dependency.
+
+## State stores
+
+| Store | Responsibility |
+|---|---|
+| `authStore` | Firebase auth (email + Google), user session |
+| `sessionStore` | Passage library, filters, current session, no-repeat selection |
+| `progressStore` | Saved sessions + derived stats (Effective WPM, streak), Firestore + cache |
+| `goalStore` | Daily goal, reminder config |
+| `reviewStore` | Spaced-repetition cards (SM-2), weekly review |
+
+## Offline-first
+
+Every data path renders instantly from a local source, then reconciles:
+
+- **Sessions / stats** — AsyncStorage cache shows immediately; Firestore syncs in the background.
+- **Passages** — loaded from Firestore when available, falling back to an AsyncStorage cache and then
+  to the **content bundled in the app**, so the app always has something to read (even offline, even
+  before Firestore is seeded).
+- **Reviews / goals** — AsyncStorage, keyed per user.
+
+All date math uses **local-timezone** date strings to avoid UTC off-by-one bugs in streaks and
+scheduling.
+
+## Content system
+
+The library (30 passages × 5 questions) ships **bundled** for a zero-setup, offline-capable v1. The
+client also reads a Firestore `passages`/`questions` collection when present, so content can grow
+**without an app release** once seeded — the bundle is the fallback, Firestore is the source of truth.
+
+## Free v1 vs. deferred (paid)
+
+v1 deliberately uses **only free tiers** — no paid infrastructure, no paid features:
+
+- **In v1 (free):** everything above — client + Firestore (Spark plan) + bundled content + retention +
+  habit loop.
+- **Deferred (needs paid infra):** a Firebase **Cloud Functions** backend (requires the Blaze plan)
+  holding an Anthropic API key, for **AI passage/question generation** and **free-text recall scoring**.
+  The backend is scaffolded in `functions/` but dormant — it costs nothing until deployed. See
+  `docs/BACKEND_SETUP.md` in the repo.
+
+## Repository layout
+
+```
+readflow-app/
+├── mobile/            # the Expo app
+│   └── src/
+│       ├── components/ # common UI + charts
+│       ├── screens/    # Session, Comprehension, Results, Review, Home, Profile, …
+│       ├── store/      # Zustand stores
+│       ├── constants/  # theme.ts (design tokens), passages.ts (content)
+│       └── utils/      # scoring, analytics, dates, notifications
+├── functions/         # Cloud Functions scaffold (dormant until you go paid)
+├── docs/              # product audit + implementation plan + backend setup
+└── docs-site/         # this Nextra site
+```

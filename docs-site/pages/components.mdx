@@ -1,0 +1,182 @@
+# Components
+
+A reference for ReadFlow's reusable components. These are **React Native** components, so they can't
+render on the web — to see them **live and true-to-native**, open the in-app
+**Component Gallery** (Profile → 🎨, dev builds only). This page documents their props.
+
+```tsx
+// Common components
+import { Button, Card, Input, ProgressBar, StatCard, DailyGoalRing, WpmChart, SkeletonBlock } from '@/components/common';
+// Charts
+import WpmLineChart from '@/components/charts/WpmLineChart';
+import ComprehensionBarChart from '@/components/charts/ComprehensionBarChart';
+import ConsistencyHeatmap from '@/components/charts/ConsistencyHeatmap';
+```
+
+---
+
+## Button
+
+A pressable button with variants, sizes, and loading/disabled states.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | — | **Required.** Button text. |
+| `onPress` | `() => void` | — | **Required.** Tap handler. |
+| `variant` | `'primary' \| 'secondary' \| 'ghost' \| 'danger'` | `'primary'` | Visual style. |
+| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | Padding + label size. |
+| `loading` | `boolean` | `false` | Shows a spinner and disables the button. |
+| `disabled` | `boolean` | `false` | Dims and disables the button. |
+| `fullWidth` | `boolean` | `false` | Stretches to the container width. |
+| `style` | `ViewStyle` | — | Style override for the container. |
+| `labelStyle` | `TextStyle` | — | Style override for the label. |
+
+```tsx
+<Button label="Start Reading →" onPress={start} fullWidth size="lg" />
+```
+
+---
+
+## Card
+
+A surface container with a border, rounded corners, and optional elevation.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `children` | `React.ReactNode` | — | **Required.** Card contents. |
+| `elevated` | `boolean` | `false` | Adds a drop shadow. |
+| `padded` | `boolean` | `true` | Applies internal padding. Set `false` for full-bleed content (e.g. list rows). |
+| `style` | `StyleProp<ViewStyle>` | — | Style override. |
+
+---
+
+## Input
+
+A labelled text field built on React Native's `TextInput` (all `TextInputProps` are accepted), with
+optional error text and a show/hide toggle for passwords.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | — | Optional label above the field. |
+| `error` | `string` | — | Error message; also turns the border red. |
+| `secureToggle` | `boolean` | `false` | Adds a Show/Hide button (use with `secureTextEntry`). |
+| `...rest` | `TextInputProps` | — | `placeholder`, `value`, `onChangeText`, `keyboardType`, etc. |
+
+```tsx
+<Input label="Password" placeholder="••••••" secureTextEntry secureToggle error={err} />
+```
+
+---
+
+## ProgressBar
+
+An animated horizontal progress track.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `progress` | `number` | — | **Required.** 0–1 (clamped). |
+| `color` | `string` | `Colors.accent` | Fill color. |
+| `height` | `number` | `6` | Track/fill height in px. |
+| `animated` | `boolean` | `true` | Spring-animate to the value (set `false` for instant). |
+| `style` | `ViewStyle` | — | Style override for the track. |
+
+---
+
+## StatCard
+
+A compact metric card (label + big value + optional unit/subtext). Built on `Card`.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | — | **Required.** Uppercase caption. |
+| `value` | `string \| number` | — | **Required.** The headline value. |
+| `unit` | `string` | — | Small unit after the value (e.g. `wpm`, `%`). |
+| `subtext` | `string` | — | Secondary line under the value. |
+| `accentColor` | `string` | — | Colors the value (otherwise default text color). |
+
+```tsx
+<StatCard label="Effective Speed" value={248} unit="wpm" accentColor={Colors.accent} />
+```
+
+---
+
+## DailyGoalRing
+
+A circular progress ring (SVG) showing today's sessions vs. the daily goal; switches to a checkmark
+when complete.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `progress` | `number` | — | **Required.** 0–1. |
+| `completed` | `boolean` | — | **Required.** Renders the done/checkmark state. |
+| `todaySessions` | `number` | — | **Required.** Sessions done today (center number). |
+| `targetSessions` | `number` | — | **Required.** The goal (center denominator). |
+| `size` | `number` | `88` | Diameter in px. |
+
+---
+
+## WpmChart
+
+A small line chart of recent reading speed (last 10 sessions). Shows a placeholder until there are 2+
+sessions.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `sessions` | `ReadingSession[]` | — | **Required.** Session history (newest-first). |
+| `height` | `number` | `160` | Chart height in px. |
+
+---
+
+## SkeletonBlock / HomeSkeleton
+
+Loading placeholders. `SkeletonBlock` is a single pulsing block; `HomeSkeleton` is the composed
+dashboard skeleton (no props).
+
+| Prop (`SkeletonBlock`) | Type | Default | Description |
+|---|---|---|---|
+| `width` | `number \| string` | `'100%'` | Block width. |
+| `height` | `number` | `16` | Block height. |
+| `borderRadius` | `number` | `Radii.sm` | Corner radius. |
+| `style` | `ViewStyle` | — | Style override. |
+
+---
+
+## Charts
+
+These derive their inputs from `computeAnalytics(sessions)` (see `utils/analytics`).
+
+### WpmLineChart
+
+Weekly average WPM with a trend line and a personal-best marker. Needs 2+ weeks of data.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `weeklyStats` | `WeeklyStats[]` | — | **Required.** Per-week aggregates. |
+| `peakWpm` | `number` | — | **Required.** Best WPM (for the marker/legend). |
+| `height` | `number` | `180` | Chart height. |
+
+### ComprehensionBarChart
+
+Weekly average comprehension as colored bars against a 75% target line.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `weeklyStats` | `WeeklyStats[]` | — | **Required.** Per-week aggregates. |
+| `height` | `number` | `160` | Chart height. |
+| `targetScore` | `number` | `75` | Target comprehension reference. |
+
+### ConsistencyHeatmap
+
+A 10-week activity heatmap (GitHub-style); color intensity reflects speed, opacity reflects session
+count.
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `dailyActivity` | `DailyActivity[]` | — | **Required.** Per-day activity records. |
+| `consistencyScore` | `number` | — | **Required.** % of active days this month. |
+
+---
+
+> **Tip:** the in-app **Component Gallery** renders all of the above (plus the
+> [design tokens](/design-tokens)) in their real states — it's the source of truth for how they
+> actually look and behave.

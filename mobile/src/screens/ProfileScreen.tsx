@@ -21,6 +21,7 @@ import {
   cancelDailyReminder,
   formatReminderTime,
 } from '../utils/notifications';
+import ComponentGallery from './ComponentGallery';
 
 // ── WPM benchmark bar ─────────────────────────────────────────────────────
 
@@ -112,6 +113,7 @@ export default function ProfileScreen() {
   const { goal, setGoal, loadGoal, todaySessions } = useGoalStore();
 
   const [reminderOn, setReminderOn] = useState(goal.reminderEnabled);
+  const [showGallery, setShowGallery] = useState(false);
 
   useEffect(() => {
     if (user?.id) loadProgress(user.id);
@@ -158,6 +160,10 @@ export default function ProfileScreen() {
       await Haptics.selectionAsync();
     }
   };
+
+  if (showGallery) {
+    return <ComponentGallery onClose={() => setShowGallery(false)} />;
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -274,6 +280,19 @@ export default function ProfileScreen() {
             </View>
           )}
         </Card>
+
+        {/* Dev-only: in-app component gallery */}
+        {__DEV__ && (
+          <TouchableOpacity
+            style={{ alignItems: 'center', paddingVertical: Spacing.md, borderRadius: Radii.md, borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed' }}
+            onPress={() => setShowGallery(true)}
+            activeOpacity={0.7}
+          >
+            <Text style={{ fontSize: Typography.fontSizes.sm, color: Colors.textSecondary, fontWeight: Typography.fontWeights.medium }}>
+              🎨  Component Gallery (dev)
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Sign out */}
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
