@@ -106,14 +106,14 @@ export function getWpmFeedback(wpm: number, difficulty: DifficultyLevel): string
   const label = DIFFICULTY_LABELS[difficulty];
   if (wpm === 0) return 'No speed data recorded.';
   if (wpm < WPM_BENCHMARKS.slow)
-    return `${wpm} wpm on a ${label} passage. Try to move your eyes in phrase-sized chunks rather than word by word.`;
+    return `${wpm} wpm on a ${label} passage. Don't chase speed yet — understanding the text is what builds lasting reading skill.`;
   if (wpm < WPM_BENCHMARKS.average)
-    return `${wpm} wpm — below average for a ${label} passage. Reducing subvocalisation (reading aloud in your head) is the highest-leverage improvement.`;
+    return `${wpm} wpm — a deliberate pace for a ${label} passage. As a topic becomes familiar, your speed rises on its own.`;
   if (wpm < WPM_BENCHMARKS.fast)
-    return `Solid — ${wpm} wpm is around average for a ${label} passage. Consistent practice will push you toward 350+ wpm.`;
+    return `${wpm} wpm is a healthy, typical reading pace for a ${label} passage. Keep comprehension high and speed looks after itself.`;
   if (wpm < WPM_BENCHMARKS.speed_reader)
-    return `${wpm} wpm on a ${label} passage — fast reader territory. Keep testing comprehension at this speed.`;
-  return `${wpm} wpm — exceptional speed on a ${label} passage. Shift focus to sustaining comprehension above 80% at this pace.`;
+    return `${wpm} wpm is brisk for a ${label} passage. The number only counts when comprehension stays up with it.`;
+  return `${wpm} wpm is very fast for genuine reading — above ~500 wpm comprehension usually drops. Treat speed as a byproduct, not the goal.`;
 }
 
 export function getComprehensionFeedback(score: number): string {

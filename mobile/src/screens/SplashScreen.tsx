@@ -40,7 +40,7 @@ export default function SplashScreen() {
         </Animated.Text>
 
         <Animated.Text style={[styles.tagline, { opacity: tagOpacity }]}>
-          A calm but powerful reading trainer.
+          Read better. Remember more.
         </Animated.Text>
       </View>
     </SafeAreaView>
