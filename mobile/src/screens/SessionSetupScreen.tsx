@@ -48,7 +48,7 @@ const DIFF_LABELS: Record<string, string> = {
 
 export default function SessionSetupScreen() {
   const navigation = useNavigation<Nav>();
-  const { filters, setFilters, loadPassage, loadPassages, getFilteredPassages, currentPassage } = useSessionStore();
+  const { filters, setFilters, loadPassage, loadPassages, advancePassage, setRecentPassageIds, getFilteredPassages, currentPassage } = useSessionStore();
   const { sessions } = useProgressStore();
 
   const [showCustomise, setShowCustomise] = useState(false);
@@ -57,11 +57,30 @@ export default function SessionSetupScreen() {
   const recommendation = useMemo(() => recommendDifficulty(sessions), [sessions]);
   const passages = getFilteredPassages();
 
+  // Distinct passages read, most-recent-first — used to avoid repeating reads.
+  const recentIds = useMemo(() => {
+    const seen: string[] = [];
+    for (const s of sessions) {
+      if (!seen.includes(s.passageId)) seen.push(s.passageId);
+    }
+    return seen.slice(0, 12);
+  }, [sessions]);
+
   // Refresh the passage library from Firestore on mount (background; bundled
   // content is already showing, so this never blocks the screen).
   useEffect(() => {
     loadPassages();
   }, []);
+
+  // Feed recently-read passages into selection; if the current passage was read
+  // recently, advance to a fresh one so you don't immediately re-read it.
+  useEffect(() => {
+    setRecentPassageIds(recentIds);
+    if (currentPassage && recentIds.includes(currentPassage.id)) {
+      advancePassage();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recentIds]);
 
   // Keep currentPassage in sync when filters change
   useEffect(() => {
@@ -74,11 +93,7 @@ export default function SessionSetupScreen() {
 
   const handleShuffle = () => {
     try { Haptics.selectionAsync(); } catch {}
-    const available = getFilteredPassages();
-    if (available.length <= 1) return;
-    const others = available.filter(p => p.id !== currentPassage?.id);
-    const next = others[Math.floor(Math.random() * others.length)];
-    loadPassage(next.id);
+    advancePassage();
   };
 
   const handleSelectPassage = (p: Passage) => {
