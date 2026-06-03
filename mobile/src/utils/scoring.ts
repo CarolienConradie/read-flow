@@ -1,5 +1,13 @@
-import { DifficultyLevel, SessionResult } from '../types';
+import { DifficultyLevel, SessionResult, SessionValidity, ReadingTelemetry } from '../types';
 import { WPM_BENCHMARKS } from '../constants/index';
+
+// ── Reading-speed plausibility thresholds ────────────────────────────────────
+// Rayner et al. (2016): comprehension collapses past ~400–500 wpm; genuine
+// reading-with-understanding above ~600 wpm is not supported by the evidence.
+export const MAX_PLAUSIBLE_WPM = 600;   // above this + low comprehension = a skim
+export const ABSURD_WPM        = 1200;  // physically impossible as reading — scrolled to the end
+export const MIN_PLAUSIBLE_WPM = 40;    // below this, the reader likely stepped away
+const CHANCE_COMPREHENSION     = 30;    // ≈ chance on a 4-option quiz
 
 // Difficulty multipliers applied to the composite score
 const DIFFICULTY_MULTIPLIERS: Record<DifficultyLevel, number> = {
@@ -23,6 +31,38 @@ export function calculateWpm(wordCount: number, timeTakenSeconds: number): numbe
 export function calculateComprehension(correctAnswers: number, totalQuestions: number): number {
   if (totalQuestions === 0) return 0;
   return Math.round((correctAnswers / totalQuestions) * 100);
+}
+
+/**
+ * The honest headline metric: reading speed weighted by how much was actually
+ * understood. Skimming (fast but low comprehension) collapses this number, which
+ * is the whole point — you can't game it by scrolling.
+ */
+export function calculateEffectiveWpm(wpm: number, comprehensionScore: number): number {
+  return Math.round(wpm * (comprehensionScore / 100));
+}
+
+/**
+ * Classify whether a session's measured speed can be trusted as real reading.
+ * This is what stops a 2376-wpm / 25%-comprehension scroll from being graded "S".
+ */
+export function classifyValidity(wpm: number, comprehensionScore: number): SessionValidity {
+  if (wpm >= ABSURD_WPM) return 'too_fast';                                   // scrolled, didn't read
+  if (wpm > MAX_PLAUSIBLE_WPM && comprehensionScore < 50) return 'too_fast';  // fast + didn't absorb = skim
+  if (wpm < MIN_PLAUSIBLE_WPM) return 'too_slow';                             // walked away / left open
+  if (comprehensionScore <= CHANCE_COMPREHENSION) return 'low_comprehension'; // real pace, didn't land
+  return 'valid';
+}
+
+/** Whether a session's wpm is trustworthy enough to include in speed averages. */
+export function countsForSpeed(validity: SessionValidity | undefined): boolean {
+  const v = validity ?? 'valid';
+  return v === 'valid' || v === 'low_comprehension';
+}
+
+/** Gentle, non-punitive copy shown when a session is classified as a skim. */
+export function getSkimMessage(wordCount: number, timeTaken: number): string {
+  return `You reached the end of ${wordCount} words in ${formatTime(timeTaken)} — too fast to take it in, so we didn't score this one. Read it through and you'll see your real numbers.`;
 }
 
 /**
@@ -97,14 +137,18 @@ export function buildSessionResult(
   timeTaken: number,
   correctAnswers: number,
   totalQuestions: number,
-  difficulty: DifficultyLevel
+  difficulty: DifficultyLevel,
+  telemetry?: ReadingTelemetry
 ): SessionResult {
   const wpm = calculateWpm(wordCount, timeTaken);
   const comprehensionScore = calculateComprehension(correctAnswers, totalQuestions);
+  const effectiveWpm = calculateEffectiveWpm(wpm, comprehensionScore);
+  const validity = classifyValidity(wpm, comprehensionScore);
   const adjustedScore = calculateAdjustedScore(wpm, comprehensionScore, difficulty);
   const grade = calculateGrade(adjustedScore);
   return {
     wpm,
+    effectiveWpm,
     comprehensionScore,
     timeTaken,
     correctAnswers,
@@ -113,6 +157,9 @@ export function buildSessionResult(
     difficultyLevel: difficulty,
     adjustedScore,
     grade,
+    validity,
+    regressions: telemetry?.regressions ?? 0,
+    timeToFirstScrollMs: telemetry?.timeToFirstScrollMs ?? 0,
   };
 }
 

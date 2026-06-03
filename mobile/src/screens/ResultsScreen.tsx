@@ -21,6 +21,7 @@ import {
   getDifficultyBonus,
   getGradeColor,
   formatTime,
+  getSkimMessage,
 } from '../utils/scoring';
 import { getSessionCompletionMessage } from '../utils/motivationalMessages';
 import { WPM_BENCHMARKS } from '../constants';
@@ -73,29 +74,33 @@ export default function ResultsScreen() {
   const fadeAnim  = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(28)).current;
 
+  const isSkim         = result.validity === 'too_fast';
   const gradeColor     = getGradeColor(result.grade);
-  const isPersonalBest = result.wpm > stats.bestWpm && stats.totalSessions > 0;
-  const wpmDelta       = stats.averageWpm > 0 ? result.wpm - stats.averageWpm : 0;
+  const isPersonalBest = !isSkim && result.wpm > stats.bestWpm && stats.totalSessions > 0;
   const completionMsg  = getSessionCompletionMessage(result.wpm, result.comprehensionScore, isPersonalBest);
 
   useEffect(() => {
     // Save + haptic feedback
     const init = async () => {
-      // Save session stats (requires auth + passage)
-      try {
-        if (user && currentPassage) {
-          await saveSession(result, currentPassage.id, user.id);
-        }
-      } catch { /* non-critical — in-memory stats already updated */ }
+      // A skim is not a real read: don't save it, don't credit the daily goal.
+      // Genuine reads (including honest low-comprehension ones) are saved normally.
+      if (!isSkim) {
+        try {
+          if (user && currentPassage) {
+            await saveSession(result, currentPassage.id, user.id);
+          }
+        } catch { /* non-critical — in-memory stats already updated */ }
 
-      // Always count toward today's daily goal — runs even if saveSession failed
-      try { await recordSession(); } catch {}
+        try { await recordSession(); } catch {}
+      }
 
       // Haptics
       try {
-        const haptic = result.grade === 'S' || result.grade === 'A'
-          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-          : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const haptic = isSkim
+          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
+          : result.grade === 'S' || result.grade === 'A'
+            ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+            : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         await haptic;
       } catch {}
     };
@@ -108,7 +113,7 @@ export default function ResultsScreen() {
   }, []);
 
   const goAgain = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
     resetSession();
     navigation.navigate('SessionSetup');
   };
@@ -124,31 +129,42 @@ export default function ResultsScreen() {
         <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
 
           {/* ── Hero ──────────────────────────────── */}
-          <View style={styles.hero}>
-            <GradeCircle grade={result.grade} color={gradeColor} />
-            <Text style={styles.heroTitle}>Session Complete</Text>
-            <Text style={styles.passageName}>{passageTitle}</Text>
-
-            {isPersonalBest && (
-              <View style={styles.pbBadge}>
-                <Text style={styles.pbText}>🏆 New Personal Best</Text>
+          {isSkim ? (
+            <View style={styles.hero}>
+              <View style={styles.skimCircle}>
+                <Text style={styles.skimIcon}>👀</Text>
               </View>
-            )}
+              <Text style={styles.heroTitle}>That was a skim</Text>
+              <Text style={styles.passageName}>{passageTitle}</Text>
+              <Text style={styles.completionMsg}>
+                {getSkimMessage(result.passageWordCount, result.timeTaken)}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.hero}>
+              <GradeCircle grade={result.grade} color={gradeColor} />
+              <Text style={styles.heroTitle}>Session Complete</Text>
+              <Text style={styles.passageName}>{passageTitle}</Text>
 
-            <Text style={styles.completionMsg}>{completionMsg}</Text>
-          </View>
+              {isPersonalBest && (
+                <View style={styles.pbBadge}>
+                  <Text style={styles.pbText}>🏆 New Personal Best</Text>
+                </View>
+              )}
 
+              <Text style={styles.completionMsg}>{completionMsg}</Text>
+            </View>
+          )}
+
+          {!isSkim && (
+          <>
           {/* ── Score cards ───────────────────────── */}
           <View style={styles.scoreRow}>
             <View style={[styles.scoreCard, { borderColor: Colors.accent }]}>
-              <Text style={[styles.scoreValue, { color: Colors.accent }]}>{result.wpm}</Text>
-              <Text style={styles.scoreUnit}>wpm</Text>
-              <Text style={styles.scoreLabel}>Speed</Text>
-              {wpmDelta !== 0 && (
-                <Text style={[styles.scoreDelta, { color: wpmDelta > 0 ? Colors.success : Colors.error }]}>
-                  {wpmDelta > 0 ? '+' : ''}{wpmDelta} avg
-                </Text>
-              )}
+              <Text style={[styles.scoreValue, { color: Colors.accent }]}>{result.effectiveWpm}</Text>
+              <Text style={styles.scoreUnit}>eff. wpm</Text>
+              <Text style={styles.scoreLabel}>Effective Speed</Text>
+              <Text style={styles.scoreDelta}>{result.wpm} raw · {result.comprehensionScore}%</Text>
             </View>
             <View style={[styles.scoreCard, { borderColor: Colors.success }]}>
               <Text style={[styles.scoreValue, { color: Colors.success }]}>{result.comprehensionScore}%</Text>
@@ -208,10 +224,13 @@ export default function ResultsScreen() {
             </View>
           </View>
 
+          </>
+          )}
+
           {/* ── Actions ───────────────────────────── */}
           <View style={styles.actions}>
             <TouchableOpacity style={styles.primaryBtn} onPress={goAgain} activeOpacity={0.85}>
-              <Text style={styles.primaryBtnText}>Read Another →</Text>
+              <Text style={styles.primaryBtnText}>{isSkim ? 'Read It Properly →' : 'Read Another →'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.secondaryBtn} onPress={goHome} activeOpacity={0.85}>
               <Text style={styles.secondaryBtnText}>Back to Dashboard</Text>
@@ -235,6 +254,12 @@ const styles = StyleSheet.create({
     width: 88, height: 88, borderRadius: Radii.full,
     borderWidth: 3, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xs,
   },
+  skimCircle: {
+    width: 88, height: 88, borderRadius: Radii.full,
+    borderWidth: 3, borderColor: Colors.border, backgroundColor: Colors.surfaceSecondary,
+    alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xs,
+  },
+  skimIcon: { fontSize: 36 },
   gradeText: { fontSize: Typography.fontSizes['3xl'], fontWeight: Typography.fontWeights.bold },
   heroTitle: { fontSize: Typography.fontSizes['2xl'], fontWeight: Typography.fontWeights.bold, color: Colors.text, letterSpacing: Typography.letterSpacing.tight },
   passageName: { fontSize: Typography.fontSizes.base, color: Colors.textSecondary, textAlign: 'center', maxWidth: 280 },

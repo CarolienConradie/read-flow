@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { ProgressState, ReadingSession, SessionResult, UserStats } from '../types';
+import { calculateEffectiveWpm, countsForSpeed } from '../utils/scoring';
 
 // Strategy: write to Firestore (source of truth) + mirror to AsyncStorage (offline cache).
 // On load: try Firestore first, fall back to AsyncStorage if offline.
@@ -28,6 +29,7 @@ const GRADE_ORDER = ['F', 'D', 'C', 'B', 'A', 'S'];
 
 const emptyStats: UserStats = {
   averageWpm: 0,
+  averageEffectiveWpm: 0,
   averageComprehension: 0,
   averageAdjustedScore: 0,
   streak: 0,
@@ -53,10 +55,16 @@ function computeStats(sessions: ReadingSession[]): UserStats {
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 
-  const totalWpm  = sessions.reduce((s, x) => s + x.wpm, 0);
+  // Speed metrics only count sessions whose measured wpm we trust (excludes
+  // skims and walk-aways). Comprehension and adjusted score use every session.
+  const speedSessions = sessions.filter(x => countsForSpeed(x.validity));
+  const effOf = (x: ReadingSession) => x.effectiveWpm ?? calculateEffectiveWpm(x.wpm, x.comprehensionScore);
+
+  const totalWpm  = speedSessions.reduce((s, x) => s + x.wpm, 0);
+  const totalEff  = speedSessions.reduce((s, x) => s + effOf(x), 0);
   const totalComp = sessions.reduce((s, x) => s + x.comprehensionScore, 0);
   const totalAdj  = sessions.reduce((s, x) => s + (x.adjustedScore ?? 0), 0);
-  const bestWpm   = Math.max(...sessions.map(x => x.wpm));
+  const bestWpm   = speedSessions.length ? Math.max(...speedSessions.map(x => x.wpm)) : 0;
   const bestGrade = sessions.reduce((best, x) => {
     const g = x.grade ?? 'F';
     return GRADE_ORDER.indexOf(g) > GRADE_ORDER.indexOf(best) ? g : best;
@@ -80,7 +88,8 @@ function computeStats(sessions: ReadingSession[]): UserStats {
   }
 
   return {
-    averageWpm: Math.round(totalWpm / sessions.length),
+    averageWpm: speedSessions.length ? Math.round(totalWpm / speedSessions.length) : 0,
+    averageEffectiveWpm: speedSessions.length ? Math.round(totalEff / speedSessions.length) : 0,
     averageComprehension: Math.round(totalComp / sessions.length),
     averageAdjustedScore: Math.round(totalAdj / sessions.length),
     streak,
@@ -103,6 +112,10 @@ function firestoreToSession(id: string, data: any): ReadingSession {
     difficultyLevel:    data.difficultyLevel,
     adjustedScore:      data.adjustedScore ?? 0,
     grade:              data.grade ?? 'F',
+    effectiveWpm:       data.effectiveWpm ?? calculateEffectiveWpm(data.wpm, data.comprehensionScore),
+    validity:           data.validity ?? 'valid',
+    regressions:        data.regressions ?? 0,
+    timeToFirstScrollMs: data.timeToFirstScrollMs ?? 0,
     createdAt:          data.createdAt instanceof Timestamp
                           ? data.createdAt.toDate().toISOString()
                           : data.createdAt,
@@ -128,6 +141,10 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       difficultyLevel:    result.difficultyLevel,
       adjustedScore:      result.adjustedScore,
       grade:              result.grade,
+      effectiveWpm:       result.effectiveWpm,
+      validity:           result.validity,
+      regressions:        result.regressions,
+      timeToFirstScrollMs: result.timeToFirstScrollMs,
       createdAt:          now,
     };
 
@@ -152,6 +169,10 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
         difficultyLevel:    result.difficultyLevel,
         adjustedScore:      result.adjustedScore,
         grade:              result.grade,
+        effectiveWpm:       result.effectiveWpm,
+        validity:           result.validity,
+        regressions:        result.regressions,
+        timeToFirstScrollMs: result.timeToFirstScrollMs,
         createdAt:          Timestamp.fromDate(new Date(now)),
       });
     } catch {
