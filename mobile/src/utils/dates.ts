@@ -24,3 +24,14 @@ export function addDaysStr(dateStr: string, days: number): string {
 export function isDue(dueStr: string): boolean {
   return dueStr <= todayStr();
 }
+
+/** True if a 'YYYY-MM-DD' date falls within the last `n` days (inclusive of today). */
+export function withinLastDays(dateStr: string, n: number): boolean {
+  return dateStr >= addDaysStr(todayStr(), -n);
+}
+
+/** True if at least `n` days have elapsed since a 'YYYY-MM-DD' date (or it's null). */
+export function daysElapsedAtLeast(dateStr: string | null, n: number): boolean {
+  if (!dateStr) return true;
+  return addDaysStr(dateStr, n) <= todayStr();
+}

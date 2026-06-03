@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -11,25 +11,35 @@ import * as Haptics from 'expo-haptics';
 import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useAuthStore, useReviewStore } from '../store';
 import { ProgressBar } from '../components/common';
-import { isDue } from '../utils/dates';
+import { isDue, withinLastDays } from '../utils/dates';
 import { ReviewItem } from '../types';
+
+type ReviewMode = 'due' | 'weekly';
 
 interface Props {
   onClose: () => void;
+  mode?: ReviewMode;
 }
 
-export default function ReviewSession({ onClose }: Props) {
+const WEEKLY_WINDOW_DAYS = 7;
+const WEEKLY_CAP = 25;
+
+export default function ReviewSession({ onClose, mode = 'due' }: Props) {
   const { user } = useAuthStore();
   const items = useReviewStore((s) => s.items);
   const gradeItem = useReviewStore((s) => s.gradeItem);
+  const markWeeklyReviewed = useReviewStore((s) => s.markWeeklyReviewed);
 
-  // Snapshot the due queue once on mount — grading updates due dates, so we don't
+  // Snapshot the queue once on mount — grading updates due dates, so we don't
   // want the list reshuffling underneath the user mid-review.
-  const queue = useMemo<ReviewItem[]>(
-    () => Object.values(items).filter((it) => isDue(it.due)),
+  const queue = useMemo<ReviewItem[]>(() => {
+    const all = Object.values(items);
+    if (mode === 'weekly') {
+      return all.filter((it) => withinLastDays(it.createdAt, WEEKLY_WINDOW_DAYS)).slice(0, WEEKLY_CAP);
+    }
+    return all.filter((it) => isDue(it.due));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  }, []);
 
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -38,12 +48,24 @@ export default function ReviewSession({ onClose }: Props) {
 
   const total = queue.length;
   const current = queue[index];
+  const finished = !current;
 
-  if (total === 0) {
-    return <DoneView reviewed={0} correct={0} onClose={onClose} caughtUp />;
-  }
-  if (!current) {
-    return <DoneView reviewed={total} correct={correctCount} onClose={onClose} />;
+  // Record the weekly review as done once the user reaches the end of it.
+  useEffect(() => {
+    if (finished && mode === 'weekly' && user) markWeeklyReviewed(user.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+
+  if (finished) {
+    return (
+      <DoneView
+        reviewed={total}
+        correct={correctCount}
+        onClose={onClose}
+        weekly={mode === 'weekly'}
+        caughtUp={total === 0}
+      />
+    );
   }
 
   const q = current.question;
@@ -73,7 +95,7 @@ export default function ReviewSession({ onClose }: Props) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <Text style={styles.kicker}>REVIEW</Text>
+          <Text style={styles.kicker}>{mode === 'weekly' ? 'WEEKLY REVIEW' : 'REVIEW'}</Text>
           <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
             <Text style={styles.close}>✕</Text>
           </TouchableOpacity>
@@ -141,22 +163,30 @@ function DoneView({
   correct,
   onClose,
   caughtUp,
+  weekly,
 }: {
   reviewed: number;
   correct: number;
   onClose: () => void;
   caughtUp?: boolean;
+  weekly?: boolean;
 }) {
+  const title = caughtUp ? 'All caught up' : weekly ? 'Weekly review done' : 'Review complete';
+  const icon = caughtUp ? '✓' : '🎉';
+  const body = caughtUp
+    ? 'Nothing to review right now. Read a passage and its key ideas will come back over the next few days.'
+    : `You revisited ${reviewed} ${reviewed === 1 ? 'card' : 'cards'} and got ${correct} right. ${
+        weekly
+          ? 'Consolidating the week is how it sticks for the long haul.'
+          : 'Spacing these out is what locks them into long-term memory.'
+      }`;
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.doneWrap}>
-        <Text style={styles.doneIcon}>{caughtUp ? '✓' : '🎉'}</Text>
-        <Text style={styles.doneTitle}>{caughtUp ? 'All caught up' : 'Review complete'}</Text>
-        <Text style={styles.doneBody}>
-          {caughtUp
-            ? 'Nothing due right now. Read a passage and its key ideas will come back for review over the next few days.'
-            : `You reviewed ${reviewed} ${reviewed === 1 ? 'card' : 'cards'} and got ${correct} right. Spacing these out is what locks them into long-term memory.`}
-        </Text>
+        <Text style={styles.doneIcon}>{icon}</Text>
+        <Text style={styles.doneTitle}>{title}</Text>
+        <Text style={styles.doneBody}>{body}</Text>
         <TouchableOpacity style={styles.nextBtn} onPress={onClose} activeOpacity={0.85}>
           <Text style={styles.nextBtnText}>Done</Text>
         </TouchableOpacity>

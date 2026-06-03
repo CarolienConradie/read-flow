@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Question, ReviewItem } from '../types';
-import { todayStr, addDaysStr, isDue } from '../utils/dates';
+import { todayStr, addDaysStr, isDue, withinLastDays } from '../utils/dates';
 
 // Spaced-repetition retention layer (free, client-side, offline).
 // After a passage is read, its comprehension questions become review cards that
@@ -9,6 +9,9 @@ import { todayStr, addDaysStr, isDue } from '../utils/dates';
 // what converts "I read it" into "I remember it" — the testing + spacing effects.
 
 const STORAGE_KEY = '@readflow_reviews';
+const WEEKLY_KEY = '@readflow_weekly_review';
+const WEEKLY_WINDOW_DAYS = 7;
+const WEEKLY_CAP = 25;
 
 const START_EASE = 2.5;
 const MIN_EASE = 1.3;
@@ -17,6 +20,7 @@ const MAX_EASE = 2.8;
 interface ReviewState {
   items: Record<string, ReviewItem>; // keyed by questionId
   loaded: boolean;
+  lastWeeklyReviewAt: string | null;
   loadReviews: (userId: string) => Promise<void>;
   enqueuePassage: (
     passageId: string,
@@ -25,12 +29,16 @@ interface ReviewState {
     userId: string,
   ) => Promise<void>;
   gradeItem: (questionId: string, correct: boolean, userId: string) => Promise<void>;
+  markWeeklyReviewed: (userId: string) => Promise<void>;
   getDueItems: () => ReviewItem[];
+  getWeeklyItems: () => ReviewItem[];
   getDueCount: () => number;
+  getWeeklyCount: () => number;
   getTotalCount: () => number;
 }
 
 const keyFor = (userId: string) => `${STORAGE_KEY}_${userId}`;
+const weeklyKeyFor = (userId: string) => `${WEEKLY_KEY}_${userId}`;
 
 async function persist(userId: string, items: Record<string, ReviewItem>) {
   try {
@@ -43,13 +51,17 @@ async function persist(userId: string, items: Record<string, ReviewItem>) {
 export const useReviewStore = create<ReviewState>((set, get) => ({
   items: {},
   loaded: false,
+  lastWeeklyReviewAt: null,
 
   loadReviews: async (userId) => {
     try {
-      const raw = await AsyncStorage.getItem(keyFor(userId));
-      set({ items: raw ? JSON.parse(raw) : {}, loaded: true });
+      const [raw, weekly] = await Promise.all([
+        AsyncStorage.getItem(keyFor(userId)),
+        AsyncStorage.getItem(weeklyKeyFor(userId)),
+      ]);
+      set({ items: raw ? JSON.parse(raw) : {}, lastWeeklyReviewAt: weekly ?? null, loaded: true });
     } catch {
-      set({ items: {}, loaded: true });
+      set({ items: {}, lastWeeklyReviewAt: null, loaded: true });
     }
   },
 
@@ -118,7 +130,25 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
     await persist(userId, items);
   },
 
+  markWeeklyReviewed: async (userId) => {
+    const today = todayStr();
+    set({ lastWeeklyReviewAt: today });
+    try {
+      await AsyncStorage.setItem(weeklyKeyFor(userId), today);
+    } catch {
+      // non-critical
+    }
+  },
+
   getDueItems: () => Object.values(get().items).filter((it) => isDue(it.due)),
+  // The week's learning: cards created in the last 7 days (capped), for a longer
+  // consolidation pass — distinct from the daily due queue.
+  getWeeklyItems: () =>
+    Object.values(get().items)
+      .filter((it) => withinLastDays(it.createdAt, WEEKLY_WINDOW_DAYS))
+      .slice(0, WEEKLY_CAP),
   getDueCount: () => Object.values(get().items).filter((it) => isDue(it.due)).length,
+  getWeeklyCount: () =>
+    Object.values(get().items).filter((it) => withinLastDays(it.createdAt, WEEKLY_WINDOW_DAYS)).length,
   getTotalCount: () => Object.keys(get().items).length,
 }));

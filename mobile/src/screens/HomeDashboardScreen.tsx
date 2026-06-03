@@ -21,7 +21,7 @@ import { WPM_BENCHMARKS } from '../constants';
 import { computeAnalytics } from '../utils/analytics';
 import { getMotivationalMessage, getStreakMilestoneMessage, timeGreeting } from '../utils/motivationalMessages';
 import { recommendDifficulty } from '../utils/adaptiveDifficulty';
-import { isDue } from '../utils/dates';
+import { isDue, withinLastDays, daysElapsedAtLeast } from '../utils/dates';
 import ReviewSession from './ReviewSession';
 
 type Nav = BottomTabNavigationProp<MainTabParamList>;
@@ -52,12 +52,26 @@ export default function HomeDashboardScreen() {
   const { goal, todaySessions, todayCompleted, loadGoal, getTodayProgress } = useGoalStore();
   const reviewItems = useReviewStore((s) => s.items);
   const loadReviews = useReviewStore((s) => s.loadReviews);
+  const lastWeeklyReviewAt = useReviewStore((s) => s.lastWeeklyReviewAt);
   const [reviewing, setReviewing] = useState(false);
+  const [reviewMode, setReviewMode] = useState<'due' | 'weekly'>('due');
 
   const dueCount = useMemo(
     () => Object.values(reviewItems).filter((it) => isDue(it.due)).length,
     [reviewItems],
   );
+  const weeklyCount = useMemo(
+    () => Object.values(reviewItems).filter((it) => withinLastDays(it.createdAt, 7)).length,
+    [reviewItems],
+  );
+  // Offer a weekly consolidation when there's a meaningful batch from the week
+  // and it's been at least a week since the last one.
+  const showWeekly = weeklyCount >= 5 && daysElapsedAtLeast(lastWeeklyReviewAt, 7);
+
+  const openReview = (mode: 'due' | 'weekly') => {
+    setReviewMode(mode);
+    setReviewing(true);
+  };
 
   const fadeAnim  = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(16)).current;
@@ -107,7 +121,7 @@ export default function HomeDashboardScreen() {
   };
 
   if (reviewing) {
-    return <ReviewSession onClose={() => setReviewing(false)} />;
+    return <ReviewSession mode={reviewMode} onClose={() => setReviewing(false)} />;
   }
 
   if (isLoading) {
@@ -168,13 +182,26 @@ export default function HomeDashboardScreen() {
 
         {/* ── Review due ────────────────────────── */}
         {dueCount > 0 && (
-          <TouchableOpacity style={styles.reviewCard} onPress={() => setReviewing(true)} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.reviewCard} onPress={() => openReview('due')} activeOpacity={0.85}>
             <View style={styles.reviewIcon}>
               <Text style={styles.reviewIconText}>🧠</Text>
             </View>
             <View style={styles.reviewBody}>
               <Text style={styles.reviewTitle}>{dueCount} {dueCount === 1 ? 'card' : 'cards'} due for review</Text>
               <Text style={styles.reviewSub}>Lock in what you've read — a quick memory check.</Text>
+            </View>
+            <Text style={styles.reviewArrow}>→</Text>
+          </TouchableOpacity>
+        )}
+
+        {dueCount === 0 && showWeekly && (
+          <TouchableOpacity style={styles.reviewCard} onPress={() => openReview('weekly')} activeOpacity={0.85}>
+            <View style={styles.reviewIcon}>
+              <Text style={styles.reviewIconText}>📅</Text>
+            </View>
+            <View style={styles.reviewBody}>
+              <Text style={styles.reviewTitle}>Weekly review</Text>
+              <Text style={styles.reviewSub}>Revisit this week's {weeklyCount} ideas in one pass.</Text>
             </View>
             <Text style={styles.reviewArrow}>→</Text>
           </TouchableOpacity>
