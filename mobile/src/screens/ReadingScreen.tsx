@@ -17,7 +17,7 @@ import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useSessionStore } from '../store';
 import { ProgressBar } from '../components/common';
 import { useTimer } from '../hooks/useTimer';
-import { formatTimeClock } from '../utils/scoring';
+import { formatTimeClock, isSkimSpeed, buildSessionResult } from '../utils/scoring';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 type Route = RouteProp<SessionStackParamList, 'Reading'>;
@@ -127,6 +127,17 @@ export default function ReadingScreen() {
       regressions: regressionsRef.current,
       timeToFirstScrollMs: timeToFirstScrollMs.current,
     };
+
+    // Catch an obvious scroll-to-the-end (implausibly fast) right here — no point
+    // quizzing someone who didn't read. Skip straight to the skim screen.
+    if (isSkimSpeed(passage.wordCount, timeTaken)) {
+      const result = buildSessionResult(
+        passage.wordCount, timeTaken, 0, questions.length, passage.difficultyLevel, telemetry,
+      );
+      navigation.replace('Results', { result, passageTitle: passage.title });
+      return;
+    }
+
     navigation.replace('Comprehension', { passage, questions, timeTaken, telemetry });
   };
 

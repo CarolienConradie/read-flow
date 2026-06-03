@@ -5,6 +5,7 @@ import { WPM_BENCHMARKS } from '../constants/index';
 // Rayner et al. (2016): comprehension collapses past ~400–500 wpm; genuine
 // reading-with-understanding above ~600 wpm is not supported by the evidence.
 export const MAX_PLAUSIBLE_WPM = 600;   // above this + low comprehension = a skim
+export const SKIM_SPEED_WPM    = 800;   // speed alone betrays a skim — above the genuine reading ceiling
 export const ABSURD_WPM        = 1200;  // physically impossible as reading — scrolled to the end
 export const MIN_PLAUSIBLE_WPM = 40;    // below this, the reader likely stepped away
 const CHANCE_COMPREHENSION     = 30;    // ≈ chance on a 4-option quiz
@@ -52,6 +53,15 @@ export function classifyValidity(wpm: number, comprehensionScore: number): Sessi
   if (wpm < MIN_PLAUSIBLE_WPM) return 'too_slow';                             // walked away / left open
   if (comprehensionScore <= CHANCE_COMPREHENSION) return 'low_comprehension'; // real pace, didn't land
   return 'valid';
+}
+
+/**
+ * True when reading speed alone is implausibly fast — an obvious scroll-to-the-end.
+ * Computable the instant reading finishes (no comprehension needed), so a skim can
+ * be flagged BEFORE the reader is asked any comprehension questions.
+ */
+export function isSkimSpeed(wordCount: number, timeTaken: number): boolean {
+  return calculateWpm(wordCount, timeTaken) >= SKIM_SPEED_WPM;
 }
 
 /** Whether a session's wpm is trustworthy enough to include in speed averages. */
