@@ -24,12 +24,18 @@ later "paid v2."
 - **Content expansion** — library doubled **12 → 24 passages** (96 questions), bundled, no deploy.
 - **Phase 6 (free variant)** — spaced-repetition **retention layer** (simplified SM-2, client-side,
   AsyncStorage, reuses existing questions). The audit's "moat", with zero AI cost.
+- **Phase 8 (habit polish)** — real local-notification scheduling (`expo-notifications` behind a
+  graceful dynamic import — activates on install + a dev build) and a **weekly review ritual**; removed
+  the dead `axios` dep. **Decision:** the streak stays **strict** for v1 (no freeze) — revisit if churn
+  shows it's needed.
 
-### 🆓 Remaining for the free v1
-- **Phase 8** — habit polish + ship-ready: streak repair/freeze, weekly review ritual, local
-  notifications, then a tidy-up pass.
-- *(Optional)* add more bundled passages; deploy the **free** half of Phase 3a (Firestore rules + seed)
-  so content can grow without app releases.
+### 🆓 Remaining for the free v1 (feature-complete — these are ship steps, not features)
+- **Device QA** of the full flow (the one thing I can't run from here).
+- **Activate notifications:** `npx expo install expo-notifications` + a dev/standalone build (Expo Go
+  dropped notification support in SDK 53+).
+- *(Optional)* deploy the **free** Firestore content half (rules + seed) so content can grow without
+  app releases; add more bundled passages; the deferred onboarding calibration read.
+- **Distribution:** app icon/splash, EAS build + store submission (beyond code).
 
 ### 💳 Deferred to a paid v2 (needs Blaze + an Anthropic key)
 - **Phase 3b** — deploy the Cloud Functions scaffold.
@@ -52,7 +58,7 @@ later "paid v2."
 | **B — Infinite content** | 3a · 3b, 4 | 🆓 3a done (24 passages) · 💳 4 deferred | Content wall addressed for v1 |
 | **C — Real learning** | 5 | 💳 deferred (needs AI) | Active recall / comprehension depth |
 | **D — Retention moat** | 6 | ✅ done (free SM-2 variant) | Spaced-repetition retention |
-| **E — Your content + business** | 7, 8, 9 | 🆓 8 next · 💳 7, 9 deferred | Habit polish (free) + paid wedge |
+| **E — Your content + business** | 7, 8, 9 | ✅ 8 done · 💳 7, 9 deferred | Habit polish (free) + paid wedge |
 
 ### Dependency graph
 
@@ -235,19 +241,21 @@ collections. AI-extracted knowledge items are the paid-v2 upgrade.
 **Acceptance:** a user shares an article URL and gets a full ReadFlow session (read → recall →
 questions → banked knowledge) on it.
 
-## Phase 8 — Habit hardening & analytics  ·  Effort: M–L  ·  Risk: low  ·  🆓 NEXT (free v1)
+## Phase 8 — Habit hardening & analytics  ·  Effort: M–L  ·  Risk: low  ·  ✅ DONE (free v1 subset)
 
-**Goal:** make the loop sticky and the dashboard fast. *All client-side / free.*
+**Goal:** make the loop sticky and ship-ready. *All client-side / free.*
 
-- [ ] **Streak repair / freeze** (Duolingo's most retention-positive mechanic).
-- [ ] **Weekly review ritual** — a slightly longer session reviewing the week's review cards
-      (gives the streak a *meaningful* payoff).
-- [ ] **Substantive notifications** via existing `utils/notifications.ts` ("3 cards due for review"
-      > "don't lose your streak").
-- [ ] **Precomputed stats rollups** *(only relevant once sessions are in Firestore at scale — minor for v1)*.
-- [ ] Variable rewards / surprise "you remembered this from 5 days ago" moments.
+- [ ] **Streak repair / freeze** — *deferred by decision: the streak stays strict for v1.*
+- [x] **Weekly review ritual** — a longer weekly pass over the week's review cards (`ReviewSession`
+      `weekly` mode + dashboard card), recorded so it surfaces ~once a week.
+- [x] **Substantive notifications** — real `expo-notifications` scheduling behind a graceful dynamic
+      import (`utils/notifications.ts`); the Profile reminder UI now drives it. Activates on
+      `npx expo install expo-notifications` + a dev build.
+- [ ] **Precomputed stats rollups** — *skipped for v1 (only matters with sessions in Firestore at scale).*
+- [ ] Variable rewards / "you remembered this" surprises — *optional polish, not done.*
 
-**Acceptance:** a missed day no longer nukes motivation; reviews + reading are surfaced via notifications.
+**Acceptance:** reviews + reading are surfaced via (real) reminders; weekly consolidation gives the
+habit a payoff. ✅ (Streak freeze intentionally out of scope for v1.)
 
 ## Phase 9 — Monetization & expansion  ·  Effort: L+  ·  Risk: business  ·  💳 DEFERRED (paid v2)
 
@@ -266,8 +274,9 @@ retention, BYO) — not to speed.
 
 ## How to use this plan
 
-- **Free v1 is most of the way there:** Milestone A ✅, content expansion ✅, the retention moat ✅
-  (free SM-2 variant). The last free piece is **Phase 8 (habit polish + ship)**.
+- **Free v1 is feature-complete:** Milestone A ✅, content expansion ✅, retention moat ✅, habit
+  polish ✅ (notifications + weekly review; streak kept strict by choice). What's left is **device QA,
+  activating notifications (install + dev build), and distribution** — not feature work.
 - **The `functions/` scaffold is dormant and free** while undeployed. When you're ready to pay,
   follow `docs/BACKEND_SETUP.md` to unlock Phases 3b → 4 → 5 → 7 → 9.
 - **Don't deploy Cloud Functions for v1** — they force the Blaze plan. The Firestore content half
