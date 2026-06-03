@@ -7,15 +7,52 @@
 
 ---
 
+## 📍 Status — free-tier v1 re-scope (updated 2026-06-03)
+
+**Decision:** the first iteration ships on **free tiers only** — no paid infrastructure and no Claude
+API spend. The only thing that forces payment is **Firebase Cloud Functions** (they require the Blaze
+plan); **Firestore + Auth are free** on the Spark plan, so the content→Firestore work is kept. The
+`functions/` scaffold stays in the repo **dormant** — undeployed functions cost nothing — ready for a
+later "paid v2."
+
+### ✅ Done (free, already in the app)
+- **Phase 0** — stabilized streak + daily-goal (timezone fixes).
+- **Phase 1** — metric integrity: Effective WPM, validity gating, reading telemetry, skim handling.
+- **Phase 2** — repositioning copy ("read better, remember more") + honest WPM feedback.
+- **Phase 3a** — content moved out of the bundle (Firestore loader + AsyncStorage cache + bundled
+  fallback); dead Express backend removed; `firebase.json` / rules / seed script / setup docs scaffolded.
+- **Content expansion** — library doubled **12 → 24 passages** (96 questions), bundled, no deploy.
+- **Phase 6 (free variant)** — spaced-repetition **retention layer** (simplified SM-2, client-side,
+  AsyncStorage, reuses existing questions). The audit's "moat", with zero AI cost.
+
+### 🆓 Remaining for the free v1
+- **Phase 8** — habit polish + ship-ready: streak repair/freeze, weekly review ritual, local
+  notifications, then a tidy-up pass.
+- *(Optional)* add more bundled passages; deploy the **free** half of Phase 3a (Firestore rules + seed)
+  so content can grow without app releases.
+
+### 💳 Deferred to a paid v2 (needs Blaze + an Anthropic key)
+- **Phase 3b** — deploy the Cloud Functions scaffold.
+- **Phase 4** — AI passage/question generation.
+- **Phase 5** — AI free-recall scoring.
+- **Phase 7** — Bring-Your-Own-Content (depends on AI question generation).
+- **Phase 9** — monetization (and the AI-extracted `KnowledgeItem` upgrade to the retention layer).
+
+> The phase-by-phase detail below is the **original full plan**, kept as the reference for the paid
+> track. Each heading now carries a status tag, with a short note where what shipped differs from the
+> original spec.
+
+---
+
 ## Milestone map (the narrative)
 
-| Milestone | Phases | Outcome | The win |
+| Milestone | Phases | Status (free v1) | Outcome |
 |---|---|---|---|
-| **A — Trustworthy core** | 0, 1, 2 | Honest metric + repositioning, no new infra | The app stops lying; trust restored |
-| **B — Infinite content** | 3, 4 | Backend + AI passage/question generation | Content wall gone; never run out |
-| **C — Real learning** | 5 | Active recall + comprehension depth | Biggest learning-science upgrade |
-| **D — Retention moat** | 6 | Spaced-repetition retention layer | The mission's missing half; the moat |
-| **E — Your content + business** | 7, 8, 9 | BYO content, habit hardening, monetization | The paid wedge + growth |
+| **A — Trustworthy core** | 0, 1, 2 | ✅ done | Honest metric + repositioning |
+| **B — Infinite content** | 3a · 3b, 4 | 🆓 3a done (24 passages) · 💳 4 deferred | Content wall addressed for v1 |
+| **C — Real learning** | 5 | 💳 deferred (needs AI) | Active recall / comprehension depth |
+| **D — Retention moat** | 6 | ✅ done (free SM-2 variant) | Spaced-repetition retention |
+| **E — Your content + business** | 7, 8, 9 | 🆓 8 next · 💳 7, 9 deferred | Habit polish (free) + paid wedge |
 
 ### Dependency graph
 
@@ -32,7 +69,8 @@ Phase 6 (retention metric) ─────────────────�
 Phases 4+6+7 (value to sell) ────────────────────────► Phase 9 (monetization)
 ```
 
-**Critical path to a defensible product:** 1 → 3 → 4 → 6. Everything else strengthens around it.
+**Original critical path to a defensible *paid* product:** 1 → 3 → 4 → 6.
+**Free-v1 path actually taken:** 1 → 2 → 3a → content expansion → 6 (free SM-2) → 8.
 
 ---
 
@@ -41,84 +79,81 @@ Phases 4+6+7 (value to sell) ─────────────────
 *No new infrastructure. This is the "stop the app from lying" milestone and it gates everything —
 do not build AI features on top of a fake metric.*
 
-## Phase 0 — Stabilize what's in flight  ·  Effort: S  ·  Risk: low
+## Phase 0 — Stabilize what's in flight  ·  Effort: S  ·  Risk: low  ·  ✅ DONE
 
 **Goal:** finish the bug fixes already in the working tree and get to a known-good baseline.
 
-- [ ] Reload-test the streak + daily-goal timezone fixes (`progressStore.ts` `localDateStr`,
+- [x] Reload-test the streak + daily-goal timezone fixes (`progressStore.ts` `localDateStr`,
       `goalStore.ts` `todayKey`, `ResultsScreen.tsx` unconditional `recordSession`, focus-refresh in
       `HomeDashboardScreen.tsx`).
-- [ ] Confirm: one fresh session → goal ring ticks to 1/1, streak shows 1, no crash.
-- [ ] Commit the fixes (currently uncommitted in the working tree).
-- [ ] Quick regression pass on the session flow end-to-end (setup → read → comprehension → results → home).
+- [x] Confirm: one fresh session → goal ring ticks to 1/1, streak shows 1, no crash.
+- [x] Commit the fixes.
+- [x] Quick regression pass on the session flow end-to-end (setup → read → comprehension → results → home).
 
 **Acceptance:** completing a session today increments both the daily goal and the streak on Home
-without an app restart.
+without an app restart. ✅
 
-## Phase 1 — Metric integrity  ·  Effort: M  ·  Risk: medium (touches scoring + session)
+## Phase 1 — Metric integrity  ·  Effort: M  ·  Risk: medium  ·  ✅ DONE
 
 **Goal:** make the speed number honest. A scroll-to-bottom-in-5-seconds session must read as
 *"that wasn't reading"*, never as an S grade.
 
-- [ ] **Instrument the reading session** in `ReadingScreen.tsx`:
-      capture `regressions` (scroll-backs), `timeToFirstScroll`, `dwellMsPerScreen`, and total
-      time-text-was-on-screen. Pass through to the result.
-- [ ] **Effective WPM** in `utils/scoring.ts`: `effectiveWpm = round(wpm × comprehensionFraction)`.
-- [ ] **Validity gating** in `scoring.ts`: classify each session
-      `valid | too_fast | too_slow | low_comprehension` using plausible dwell floors
-      (e.g. implied wpm > ~600 *and* comprehension ≤ chance → `too_fast`).
-- [ ] **Sanity caps**: clamp/flag impossible wpm instead of displaying 2376.
-- [ ] **Surface Effective WPM as the hero metric** in `ResultsScreen.tsx` and
-      `HomeDashboardScreen.tsx`; raw wpm becomes secondary.
-- [ ] **Don't celebrate low-validity sessions** — replace the grade hero with a gentle
-      *"Looks like you skimmed — read it through to score this one"* state.
+- [x] **Instrument the reading session** in `ReadingScreen.tsx`: capture `regressions` (scroll-backs)
+      and `timeToFirstScroll`. *(Deferred `dwellMsPerScreen` as over-engineered for now.)*
+- [x] **Effective WPM** in `utils/scoring.ts`: `effectiveWpm = round(wpm × comprehensionFraction)`.
+- [x] **Validity gating** in `scoring.ts`: `valid | too_fast | too_slow | low_comprehension`
+      (≥1200 wpm, or >600 wpm with <50% comprehension → `too_fast`).
+- [x] **Sanity caps**: implausible wpm is flagged, not displayed as a record.
+- [x] **Surface Effective WPM as the hero metric** in `ResultsScreen` and `HomeDashboard`; raw wpm secondary.
+- [x] **Don't celebrate skims** — skim shows a "That was a skim" state, isn't saved, doesn't credit the goal.
 
-**Data model (`types/index.ts`):** add to `SessionResult` / `ReadingSession`: `effectiveWpm`,
-`validity`, `regressions`, `timeToFirstScroll`. Update `computeStats` to average **effective** wpm.
+**Acceptance:** a skimmed session is flagged `too_fast`, shows no grade, and doesn't inflate the
+dashboard average; a genuine read scores normally. ✅
 
-**Acceptance:** a deliberately-skimmed session is flagged `too_fast`, shows no S grade, and does not
-inflate the dashboard average; a genuine read still scores normally.
-
-## Phase 2 — Repositioning & UX honesty  ·  Effort: S–M  ·  Risk: low  ·  *can run parallel to Phase 1*
+## Phase 2 — Repositioning & UX honesty  ·  Effort: S–M  ·  Risk: low  ·  ✅ DONE
 
 **Goal:** drop the "read faster" promise the science can't back; lead with "read better, remember more."
 
-- [ ] Rewrite `ONBOARDING_SLIDES` (`constants/index.ts`) and `OnboardingScreen` copy.
-- [ ] Update Home CTA / motivational messages (`utils/motivationalMessages.ts`) and Results copy.
-- [ ] Make `getWpmFeedback` honest about the speed/comprehension tradeoff (no "push to 350+" framing
-      detached from comprehension).
-- [ ] Add a 2-minute **onboarding calibration read** to set a starting level honestly.
+- [x] Rewrite `ONBOARDING_SLIDES` (`constants/index.ts`) and `OnboardingScreen` copy.
+- [x] Update Home CTA / motivational messages (`utils/motivationalMessages.ts`) and Results copy.
+- [x] Make `getWpmFeedback` honest about the speed/comprehension tradeoff (dropped "push to 350+" + eye-tricks).
+- [ ] Add a 2-minute **onboarding calibration read** to set a starting level honestly. *(Deferred — it's a
+      flow/feature change rather than copy; revisit before ship or with the content track.)*
 
 **Acceptance:** nothing in the user-facing flow promises dramatic speed gains; speed is framed as a
-byproduct of comprehension.
+byproduct of comprehension. ✅
 
 ---
 
 # MILESTONE B — Infinite, Fresh Content
 
-*The content wall (12 passages) is the engagement killer. This milestone removes it permanently.*
+*The content wall (12 passages) is the engagement killer. For free v1 it's addressed by expanding the
+bundled library; infinite AI generation is deferred to paid v2.*
 
-## Phase 3 — Backend foundation  ·  Effort: L  ·  Risk: medium (new infra)
+## Phase 3 — Backend foundation  ·  Effort: L  ·  Risk: medium  ·  🆓 3a DONE · 💳 3b DEFERRED
 
 **Goal:** an enabling layer for all AI work. No user-facing feature ships here — but everything after
 depends on it.
 
-- [ ] Stand up **Firebase Cloud Functions** (you're already on Firebase).
-- [ ] **Move content out of the bundle:** migrate `SAMPLE_PASSAGES`/`SAMPLE_QUESTIONS` into a
-      Firestore `passages` collection; client lazy-loads + caches (extends the existing offline-first
-      pattern in `sessionStore`/AsyncStorage).
-- [ ] **Secret management:** Anthropic API key lives server-side only.
-      ⚠️ *Never* put it in an `EXPO_PUBLIC_*` var — those are readable in the shipped bundle.
-- [ ] Define the client→function contract (callable functions or HTTPS + Firebase Auth token).
-- [ ] (Optional now) server-side session-write validation hook to prevent metric spoofing later.
+- [x] **Move content out of the bundle:** Firestore `passages`/`questions` loader with AsyncStorage
+      cache + **bundled fallback** (`services/passageService.ts`, `sessionStore`). *Free (Spark plan).*
+- [x] Scaffold **Firebase Cloud Functions** (`functions/`), `firebase.json`, `.firebaserc`,
+      `firestore.rules`, seed script, and `docs/BACKEND_SETUP.md`. *(Not deployed — 💳 needs Blaze.)*
+- [x] **Secret management** designed: Anthropic key via Secret Manager, never in `EXPO_PUBLIC_*`.
+- [x] Client→function contract defined (callable `generatePassage` / `health`).
+- [ ] 💳 **Deploy** functions + run the seed (Blaze + Anthropic key) — *paid v2.*
 
-**Acceptance:** the app loads passages from Firestore with no library hardcoded in the binary; a
-Cloud Function can call Claude with a server-held key.
+> **Note vs. original spec:** the bundle is retained as an offline/first-run fallback rather than fully
+> removed, so the app works with zero backend. Seeding/deploying the Firestore half is free; only the
+> Functions deploy needs Blaze.
 
-## Phase 4 — AI content engine  ·  Effort: XL  ·  Risk: medium (cost/quality)
+**Acceptance (free portion):** the app loads passages through the Firestore-capable service with a
+bundled fallback, no library hard-wired as the only source. ✅ (Cloud Function call → paid v2.)
+
+## Phase 4 — AI content engine  ·  Effort: XL  ·  Risk: medium  ·  💳 DEFERRED (paid v2)
 
 **Goal:** unlimited, fresh, difficulty-targeted passages and questions. Kills the content wall *and*
-MCQ memorization in one build.
+MCQ memorization in one build. *Scaffolded in `functions/src/index.ts` (`generatePassage`); not deployed.*
 
 - [ ] `generatePassage()` — Claude API, targeted by **readability** (Flesch-Kincaid), topic, length.
       Use **prompt caching** (see the `claude-api` skill) to keep cost down.
@@ -135,14 +170,16 @@ MCQ memorization in one build.
 **Acceptance:** a user can do a fresh, never-before-seen session every day indefinitely; questions
 differ across attempts on the same topic; difficulty tracks the target.
 
+> **Free-v1 substitute:** library expanded 12 → 24 bundled passages (no deploy, no cost).
+
 ---
 
 # MILESTONE C — Real Learning
 
-## Phase 5 — Active recall & comprehension depth  ·  Effort: L  ·  Risk: medium
+## Phase 5 — Active recall & comprehension depth  ·  Effort: L  ·  Risk: medium  ·  💳 DEFERRED (paid v2)
 
 **Goal:** move from recognition (MCQ) to recall (the generation effect) — the highest-leverage
-learning-science upgrade.
+learning-science upgrade. *Needs server-side LLM grading → paid.*
 
 - [ ] `scoreRecall()` Cloud Function — user writes a free-text summary; Claude grades
       completeness/accuracy vs the source passage.
@@ -160,31 +197,35 @@ question type.
 
 # MILESTONE D — Retention Moat
 
-## Phase 6 — Spaced-repetition retention layer  ·  Effort: XL  ·  Risk: medium
+## Phase 6 — Spaced-repetition retention layer  ·  Effort: XL  ·  Risk: medium  ·  ✅ DONE (free variant)
 
 **Goal:** implement the half of the mission that doesn't exist today — turn reading into *retained
 knowledge*. This is the moat (Readwise's whole business) and the clearest path to paid value.
 
-- [ ] **Knowledge extraction:** a function distills 2–3 atomic claims/facts per passage into recall
-      cards (`KnowledgeItem`).
-- [ ] **Scheduling:** implement **FSRS** (modern, open) — or SM-2 as a simpler v1.
-- [ ] **In-session reviews:** surface due items at the start of future sessions ("Yesterday you read
-      about thermohaline circulation — what does it do?").
-- [ ] **Retention rate** metric on the dashboard + in analytics.
-- [ ] `ReviewEvent` logging (again/hard/good/easy).
+**What shipped (free v1):** instead of AI-extracted knowledge cards, the layer **reuses each passage's
+existing comprehension questions** as review cards — zero AI, zero cost.
 
-**Data model:** new `KnowledgeItem` and `ReviewEvent` collections (schemas in `PRODUCT_AUDIT.md` §6).
+- [x] **Review cards:** on a completed (non-skim) read, the passage's questions are enqueued
+      (`store/reviewStore.ts`, `ResultsScreen` integration). *(Free substitute for AI `KnowledgeItem` extraction.)*
+- [x] **Scheduling:** simplified **SM-2** (ease/interval/repetitions/lapses), first review next day.
+- [x] **In-session reviews:** a "N cards due" card on Home opens `ReviewSession` (MCQ + corrective feedback).
+- [x] Persistence: AsyncStorage per user (`utils/dates.ts` for timezone-safe due dates).
+- [ ] **Retention-rate** dashboard metric. *(Deferred — due-count card shipped; rate stat is a small follow-up.)*
+- [ ] `ReviewEvent` history + Firestore sync. *(Deferred — local-only for v1; both are free to add later.)*
 
-**Acceptance:** facts from past reading resurface on a spaced schedule; the user can see a retention
-rate that improves with review.
+**Data model:** `ReviewItem` (in `types/index.ts`) instead of the original `KnowledgeItem`/`ReviewEvent`
+collections. AI-extracted knowledge items are the paid-v2 upgrade.
+
+**Acceptance:** facts from past reading resurface on a spaced schedule. ✅ (Retention-rate stat → follow-up.)
 
 ---
 
 # MILESTONE E — Your Content + Business
 
-## Phase 7 — Bring-Your-Own-Content  ·  Effort: XL  ·  Risk: medium  ·  *the differentiator*
+## Phase 7 — Bring-Your-Own-Content  ·  Effort: XL  ·  Risk: medium  ·  💳 DEFERRED (paid v2)
 
 **Goal:** let users practice on *their own* reading — the feature people pay for and recommend.
+*Auto-question-generation needs AI → paid.*
 
 - [ ] `ingestUserContent()` — accept a URL / pasted text / PDF; clean it; compute readability.
 - [ ] Auto-generate questions + knowledge items for imported content (reuses Phases 4 & 6).
@@ -194,28 +235,27 @@ rate that improves with review.
 **Acceptance:** a user shares an article URL and gets a full ReadFlow session (read → recall →
 questions → banked knowledge) on it.
 
-## Phase 8 — Habit hardening & analytics  ·  Effort: M–L  ·  Risk: low  ·  *can start after Phase 6*
+## Phase 8 — Habit hardening & analytics  ·  Effort: M–L  ·  Risk: low  ·  🆓 NEXT (free v1)
 
-**Goal:** make the loop sticky and the dashboard fast.
+**Goal:** make the loop sticky and the dashboard fast. *All client-side / free.*
 
 - [ ] **Streak repair / freeze** (Duolingo's most retention-positive mechanic).
-- [ ] **Weekly review ritual** — a slightly longer session reviewing the week's knowledge items
+- [ ] **Weekly review ritual** — a slightly longer session reviewing the week's review cards
       (gives the streak a *meaningful* payoff).
-- [ ] **Substantive notifications** via existing `utils/notifications.ts` ("3 ideas due for a
-      10-second review" > "don't lose your streak").
-- [ ] **Precomputed stats rollups** (`UserStatsRollup`, updated on session write) so Home stops
-      pulling 200 docs per load.
+- [ ] **Substantive notifications** via existing `utils/notifications.ts` ("3 cards due for review"
+      > "don't lose your streak").
+- [ ] **Precomputed stats rollups** *(only relevant once sessions are in Firestore at scale — minor for v1)*.
 - [ ] Variable rewards / surprise "you remembered this from 5 days ago" moments.
 
-**Acceptance:** a missed day no longer nukes motivation; the dashboard reads one rollup doc.
+**Acceptance:** a missed day no longer nukes motivation; reviews + reading are surfaced via notifications.
 
-## Phase 9 — Monetization & expansion  ·  Effort: L+  ·  Risk: business  ·  *ongoing*
+## Phase 9 — Monetization & expansion  ·  Effort: L+  ·  Risk: business  ·  💳 DEFERRED (paid v2)
 
-**Goal:** capture the value the previous milestones created.
+**Goal:** capture the value the previous milestones created. *No paid features in v1 by design.*
 
 - [ ] **Free tier:** limited daily generated passages, basic stats, streak.
-- [ ] **Pro (~$8–12/mo):** unlimited generation, BYO content, active-recall scoring, retention layer,
-      advanced analytics, AI coach. Wire a paywall to the per-user caps from Phase 4.
+- [ ] **Pro (~$8–12/mo):** unlimited generation, BYO content, active-recall scoring, AI retention
+      upgrade, advanced analytics, AI coach. Wire a paywall to the per-user caps from Phase 4.
 - [ ] **Later wedges:** Education (teacher dashboards, assigned reading) and Enterprise L&D
       (verified read-and-understood for policies/onboarding).
 
@@ -226,10 +266,11 @@ retention, BYO) — not to speed.
 
 ## How to use this plan
 
-- **Start at Phase 0 → 1 → 2** (Milestone A). Low risk, no infra, restores trust, ships in days.
-- **Don't skip Phase 3** before any AI feature — the API key cannot live in the app.
-- **The critical path** to a defensible, paid product is **1 → 3 → 4 → 6**. If you only chase one
-  thread, chase that.
-- Phases 2 and 8 can run in parallel with their neighbors; everything in Milestones B–D is gated by
-  the Phase 3 backend.
+- **Free v1 is most of the way there:** Milestone A ✅, content expansion ✅, the retention moat ✅
+  (free SM-2 variant). The last free piece is **Phase 8 (habit polish + ship)**.
+- **The `functions/` scaffold is dormant and free** while undeployed. When you're ready to pay,
+  follow `docs/BACKEND_SETUP.md` to unlock Phases 3b → 4 → 5 → 7 → 9.
+- **Don't deploy Cloud Functions for v1** — they force the Blaze plan. The Firestore content half
+  (rules + seed) is free to deploy whenever you want content to grow without app releases.
+- Phases 2 and 8 can run in parallel with their neighbors.
 ```
