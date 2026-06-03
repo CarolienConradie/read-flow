@@ -1,10 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
-// Lightweight notification scheduler using AsyncStorage.
-// When expo-notifications is available (add via: npx expo install expo-notifications),
-// swap the stub implementations below with the real API calls.
+// Daily reading reminders via local notifications.
+//
+// `expo-notifications` is an OPTIONAL native dependency. Until it is installed
+// (`npx expo install expo-notifications`) AND the app runs in a dev/production
+// build (Expo Go dropped notification support in SDK 53+), every call here
+// degrades gracefully to a no-op — the reminder config is still persisted, so
+// the Profile UI behaves correctly, and real scheduling switches on automatically
+// once the package is present.
 
-const PERM_KEY  = '@readflow_notif_permission';
+const PERM_KEY = '@readflow_notif_permission';
 const SCHED_KEY = '@readflow_notif_scheduled';
 
 export interface ReminderConfig {
@@ -13,22 +19,60 @@ export interface ReminderConfig {
   enabled: boolean;
 }
 
-/**
- * Request notification permissions.
- * Returns true if granted (or already granted).
- * Stub: always resolves true until expo-notifications is installed.
- */
-export async function requestNotificationPermission(): Promise<boolean> {
-  try {
-    // Real implementation:
-    // const { Notifications } = await import('expo-notifications');
-    // const { status } = await Notifications.requestPermissionsAsync();
-    // const granted = status === 'granted';
-    // await AsyncStorage.setItem(PERM_KEY, granted ? 'granted' : 'denied');
-    // return granted;
+// Lazily resolve the optional native module exactly once, configuring the
+// foreground handler + Android channel on first successful load.
+let cached: any | undefined;
+let handlerConfigured = false;
 
+async function getNotifications(): Promise<any | null> {
+  if (cached !== undefined) return cached;
+  try {
+    // @ts-ignore — optional dependency; may not be installed yet
+    const mod = await import('expo-notifications');
+    if (!handlerConfigured) {
+      mod.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: false,
+          shouldSetBadge: false,
+        }),
+      });
+      handlerConfigured = true;
+    }
+    cached = mod;
+  } catch {
+    cached = null; // not installed — graceful no-op
+  }
+  return cached;
+}
+
+/** Request notification permission. Returns true if granted. */
+export async function requestNotificationPermission(): Promise<boolean> {
+  const N = await getNotifications();
+
+  // Package not installed yet: treat as granted so the UI flow works; real
+  // permission is requested once the dev build has the module.
+  if (!N) {
     await AsyncStorage.setItem(PERM_KEY, 'granted');
     return true;
+  }
+
+  try {
+    const current = await N.getPermissionsAsync();
+    let granted = current.granted === true;
+    if (!granted && current.canAskAgain !== false) {
+      const req = await N.requestPermissionsAsync();
+      granted = req.granted === true;
+    }
+    if (granted && Platform.OS === 'android') {
+      await N.setNotificationChannelAsync('default', {
+        name: 'Reading reminders',
+        importance: N.AndroidImportance?.DEFAULT ?? 3,
+      });
+    }
+    await AsyncStorage.setItem(PERM_KEY, granted ? 'granted' : 'denied');
+    return granted;
   } catch {
     return false;
   }
@@ -39,39 +83,44 @@ export async function hasNotificationPermission(): Promise<boolean> {
   return stored === 'granted';
 }
 
-/**
- * Schedule a daily reading reminder at the given hour:minute.
- * Cancels any existing scheduled reminder first.
- */
+/** Schedule a daily reading reminder at hour:minute, replacing any existing one. */
 export async function scheduleDailyReminder(config: ReminderConfig): Promise<void> {
-  if (!config.enabled) {
-    await cancelDailyReminder();
-    return;
-  }
-
-  // Persist config so the UI can show current state
+  // Persist config first so the Profile UI always reflects the chosen state.
   await AsyncStorage.setItem(SCHED_KEY, JSON.stringify(config));
 
-  // Real implementation:
-  // const { Notifications } = await import('expo-notifications');
-  // await Notifications.cancelAllScheduledNotificationsAsync();
-  // await Notifications.scheduleNotificationAsync({
-  //   content: {
-  //     title: 'Reading Flow',
-  //     body: getRandomReminderBody(),
-  //     sound: true,
-  //   },
-  //   trigger: {
-  //     type: Notifications.SchedulableTriggerInputTypes.DAILY,
-  //     hour: config.hour,
-  //     minute: config.minute,
-  //   },
-  // });
+  const N = await getNotifications();
+  if (!N) return; // no-op until the native module is installed
+
+  try {
+    await N.cancelAllScheduledNotificationsAsync();
+    if (!config.enabled) return;
+
+    await N.scheduleNotificationAsync({
+      content: {
+        title: 'ReadFlow',
+        body: getRandomReminderBody(),
+        sound: false,
+      },
+      trigger: {
+        type: N.SchedulableTriggerInputTypes.DAILY,
+        hour: config.hour,
+        minute: config.minute,
+      },
+    });
+  } catch {
+    // scheduling failed (e.g. permission revoked) — config stays persisted
+  }
 }
 
 export async function cancelDailyReminder(): Promise<void> {
   await AsyncStorage.removeItem(SCHED_KEY);
-  // Real: await Notifications.cancelAllScheduledNotificationsAsync();
+  const N = await getNotifications();
+  if (!N) return;
+  try {
+    await N.cancelAllScheduledNotificationsAsync();
+  } catch {
+    // ignore
+  }
 }
 
 export async function getScheduledReminder(): Promise<ReminderConfig | null> {
@@ -80,11 +129,11 @@ export async function getScheduledReminder(): Promise<ReminderConfig | null> {
 }
 
 const REMINDER_BODIES = [
-  'Your daily reading session is waiting. 2 minutes is all it takes.',
-  "Ready to train your reading? Let's go.",
-  "Consistency beats intensity. One session today.",
-  "Your streak is counting on you. Time to read.",
-  "The best readers practise daily. Your session awaits.",
+  'A 10-minute read sharpens more than you think. Ready?',
+  'Read better, remember more — your session is waiting.',
+  'Consistency beats intensity. One short session today.',
+  'Keep your streak alive with a quick read.',
+  'A few minutes of focused reading — your brain will thank you.',
 ];
 
 export function getRandomReminderBody(): string {
