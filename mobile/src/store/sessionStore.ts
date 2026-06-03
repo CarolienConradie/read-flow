@@ -6,15 +6,15 @@ import {
   SessionResult,
   SessionState,
   SessionFilters,
-  DifficultyLevel,
-  PassageCategory,
 } from '../types';
 import { SAMPLE_PASSAGES, SAMPLE_QUESTIONS } from '../constants/passages';
+import { loadPassages as loadPassagesFromSource } from '../services/passageService';
 
 const AUTO_SAVE_KEY = '@readflow_session_draft';
 
 interface SessionStore extends SessionState {
   setFilters: (filters: Partial<SessionFilters>) => void;
+  loadPassages: () => Promise<void>;
   loadPassage: (passageId?: string) => void;
   getFilteredPassages: () => Passage[];
   startSession: () => void;
@@ -30,9 +30,12 @@ interface SessionStore extends SessionState {
 
 const defaultFilters: SessionFilters = { difficulty: 'any', category: 'any' };
 
-// Pre-load the first passage so the Start button is enabled the moment
-// SessionSetupScreen mounts — no useEffect delay required.
+// The bundled passages seed the store synchronously, so the Start button works
+// the instant SessionSetup mounts (no async gap — preserves the Phase 1 fix).
+// loadPassages() then refreshes from Firestore in the background.
 const initialState: SessionState = {
+  passages: SAMPLE_PASSAGES,
+  questionsByPassage: SAMPLE_QUESTIONS,
   currentPassage: SAMPLE_PASSAGES[0],
   currentQuestions: SAMPLE_QUESTIONS[SAMPLE_PASSAGES[0].id] ?? [],
   sessionResult: null,
@@ -45,6 +48,14 @@ const initialState: SessionState = {
   autoSaveKey: null,
 };
 
+function filterPassages(passages: Passage[], filters: SessionFilters): Passage[] {
+  return passages.filter((p) => {
+    const diffOk = filters.difficulty === 'any' || p.difficultyLevel === filters.difficulty;
+    const catOk = filters.category === 'any' || p.category === filters.category;
+    return diffOk && catOk;
+  });
+}
+
 export const useSessionStore = create<SessionStore>((set, get) => ({
   ...initialState,
 
@@ -52,25 +63,45 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     set((s) => ({ filters: { ...s.filters, ...filters } }));
   },
 
+  // Refresh the passage library from Firestore (falls back to cache/bundle).
+  // Safe to call on every SessionSetup mount — never blocks or breaks the UI.
+  loadPassages: async () => {
+    try {
+      const { passages, questionsByPassage } = await loadPassagesFromSource();
+      if (passages.length === 0) return;
+      set({ passages, questionsByPassage });
+
+      // Make sure currentPassage still exists in the (possibly refreshed) library.
+      const { currentPassage, filters } = get();
+      const stillThere = currentPassage && passages.some((p) => p.id === currentPassage.id);
+      if (!stillThere) {
+        const pool = filterPassages(passages, filters);
+        const next = (pool.length > 0 ? pool : passages)[0];
+        set({ currentPassage: next, currentQuestions: questionsByPassage[next.id] ?? [] });
+      }
+    } catch {
+      // Offline / no content — bundled fallback already in place.
+    }
+  },
+
   getFilteredPassages: () => {
-    const { filters } = get();
-    return SAMPLE_PASSAGES.filter((p) => {
-      const diffOk = filters.difficulty === 'any' || p.difficultyLevel === filters.difficulty;
-      const catOk = filters.category === 'any' || p.category === filters.category;
-      return diffOk && catOk;
-    });
+    const { passages, filters } = get();
+    return filterPassages(passages, filters);
   },
 
   loadPassage: (passageId) => {
+    const { passages, questionsByPassage } = get();
     let passage: Passage;
     if (passageId) {
-      passage = SAMPLE_PASSAGES.find((p) => p.id === passageId) ?? get().getFilteredPassages()[0] ?? SAMPLE_PASSAGES[0];
+      passage = passages.find((p) => p.id === passageId)
+        ?? get().getFilteredPassages()[0]
+        ?? passages[0];
     } else {
       const pool = get().getFilteredPassages();
-      const source = pool.length > 0 ? pool : SAMPLE_PASSAGES;
+      const source = pool.length > 0 ? pool : passages;
       passage = source[Math.floor(Math.random() * source.length)];
     }
-    const questions = SAMPLE_QUESTIONS[passage.id] ?? [];
+    const questions = questionsByPassage[passage.id] ?? [];
     set({ currentPassage: passage, currentQuestions: questions, sessionResult: null });
   },
 
@@ -143,6 +174,17 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   },
 
   resetSession: () => {
-    set({ ...initialState, filters: get().filters }); // preserve user's filter choices
+    // Preserve the loaded library + the user's filters; pick a fresh currentPassage.
+    const { passages, questionsByPassage, filters } = get();
+    const pool = filterPassages(passages, filters);
+    const next = (pool.length > 0 ? pool : passages)[0] ?? SAMPLE_PASSAGES[0];
+    set({
+      ...initialState,
+      passages,
+      questionsByPassage,
+      filters,
+      currentPassage: next,
+      currentQuestions: next ? (questionsByPassage[next.id] ?? []) : [],
+    });
   },
 }));

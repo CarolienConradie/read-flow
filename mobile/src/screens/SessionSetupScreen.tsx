@@ -48,7 +48,7 @@ const DIFF_LABELS: Record<string, string> = {
 
 export default function SessionSetupScreen() {
   const navigation = useNavigation<Nav>();
-  const { filters, setFilters, loadPassage, getFilteredPassages, currentPassage } = useSessionStore();
+  const { filters, setFilters, loadPassage, loadPassages, getFilteredPassages, currentPassage } = useSessionStore();
   const { sessions } = useProgressStore();
 
   const [showCustomise, setShowCustomise] = useState(false);
@@ -56,6 +56,12 @@ export default function SessionSetupScreen() {
 
   const recommendation = useMemo(() => recommendDifficulty(sessions), [sessions]);
   const passages = getFilteredPassages();
+
+  // Refresh the passage library from Firestore on mount (background; bundled
+  // content is already showing, so this never blocks the screen).
+  useEffect(() => {
+    loadPassages();
+  }, []);
 
   // Keep currentPassage in sync when filters change
   useEffect(() => {

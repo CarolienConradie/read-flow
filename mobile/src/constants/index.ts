@@ -1,8 +1,6 @@
 export * from './theme';
 export * from './passages';
 
-export const API_BASE_URL = 'http://localhost:3001/api';
-
 export const WPM_BENCHMARKS = {
   slow: 150,
   average: 238,
