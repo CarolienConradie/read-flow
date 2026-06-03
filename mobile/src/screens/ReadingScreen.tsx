@@ -15,7 +15,6 @@ import * as Haptics from 'expo-haptics';
 import { SessionStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useSessionStore } from '../store';
-import { SAMPLE_QUESTIONS } from '../constants/passages';
 import { ProgressBar } from '../components/common';
 import { useTimer } from '../hooks/useTimer';
 import { formatTimeClock } from '../utils/scoring';
@@ -35,7 +34,7 @@ export default function ReadingScreen() {
   const { passage } = route.params;
   const insets = useSafeAreaInsets();
 
-  const { startSession, endSession, pauseSession, resumeSession, autoSave, clearAutoSave } = useSessionStore();
+  const { startSession, endSession, pauseSession, resumeSession, autoSave, clearAutoSave, questionsByPassage } = useSessionStore();
   const { elapsed, isPaused, isRunning, start, toggle, stop } = useTimer();
 
   const [scrollProgress, setScrollProgress]   = useState(0);
@@ -123,7 +122,7 @@ export default function ReadingScreen() {
     const timeTaken = stop();
     endSession();
     await clearAutoSave();
-    const questions = SAMPLE_QUESTIONS[passage.id] ?? [];
+    const questions = questionsByPassage[passage.id] ?? [];
     const telemetry = {
       regressions: regressionsRef.current,
       timeToFirstScrollMs: timeToFirstScrollMs.current,

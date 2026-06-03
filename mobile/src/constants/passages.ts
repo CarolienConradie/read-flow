@@ -200,6 +200,198 @@ Research in humans shows that intermittent fasting can reduce body weight, impro
 
 However, intermittent fasting is not suitable for everyone. Pregnant women, those with a history of eating disorders, and individuals with certain medical conditions should avoid it without medical supervision. For most healthy adults, the evidence suggests it is a safe and effective tool for metabolic health — provided total caloric intake remains appropriate and nutrient density is maintained.`,
   },
+
+  // ── ADDED IN FREE v1 (p13–p24) ────────────────────────────────────────────
+  {
+    id: 'p13',
+    title: 'How Vaccines Work',
+    wordCount: 210,
+    difficultyLevel: 'beginner',
+    topic: 'Science',
+    category: 'science',
+    estimatedMinutes: 1,
+    text: `Vaccines are among the most powerful tools in the history of medicine, preventing millions of deaths every year. They work by training the immune system to recognise a dangerous germ before a person ever encounters the real thing.
+
+A vaccine contains a harmless version or piece of a pathogen — a weakened or inactivated virus, a single protein from its surface, or, more recently, mRNA instructions that tell cells how to build that protein. None of these can cause the disease, but they look enough like the real threat to provoke a response.
+
+When the immune system meets this harmless preview, it produces antibodies and, crucially, memory cells. These memory cells linger for years. If the genuine pathogen ever invades, the body recognises it instantly and mounts a fast, powerful defence — often stopping the infection before symptoms appear.
+
+Vaccines also protect communities through herd immunity. When enough people are immune, a germ struggles to spread, shielding those who cannot be vaccinated, such as newborns or people with weakened immune systems. This collective effect eradicated smallpox, a disease that once killed hundreds of millions, and has pushed polio to the brink of elimination.`,
+  },
+  {
+    id: 'p14',
+    title: 'Why Walking Is Underrated',
+    wordCount: 205,
+    difficultyLevel: 'beginner',
+    topic: 'Health',
+    category: 'lifestyle',
+    estimatedMinutes: 1,
+    text: `Walking is the simplest form of exercise, yet it is often dismissed as too gentle to matter. The evidence suggests otherwise. Regular walking strengthens the heart, lowers blood pressure, and improves circulation, all without the injury risk of more intense activity.
+
+Its benefits reach beyond the body. A well-known Stanford study found that walking, especially outdoors, significantly boosts creative thinking — many people solve problems more easily while on their feet. A short walk after a meal also helps regulate blood sugar, blunting the spike that follows eating.
+
+For years, the goal of 10,000 steps a day was treated as a magic number, but it began as a marketing slogan rather than a scientific finding. Recent research suggests that most of the health benefits appear at around 7,000 to 8,000 steps, with gains levelling off after that. Even modest amounts of walking are linked to a meaningfully lower risk of early death.
+
+Because it requires no equipment, no membership, and no special skill, walking is one of the most accessible health habits available. Building it into a daily routine — a walking meeting, a stroll after dinner — is a small change with a large return.`,
+  },
+  {
+    id: 'p15',
+    title: 'The Science of Gratitude',
+    wordCount: 200,
+    difficultyLevel: 'beginner',
+    topic: 'Psychology',
+    category: 'psychology',
+    estimatedMinutes: 1,
+    text: `Gratitude is more than good manners — it is a mental habit with measurable effects on wellbeing. Researchers define it as the practice of noticing and appreciating the good things in life, including those we often take for granted.
+
+In a series of influential studies, psychologist Robert Emmons asked people to keep weekly journals. One group wrote down things they were grateful for; others recorded hassles or neutral events. After several weeks, the gratitude group reported greater happiness, more optimism, better sleep, and even fewer physical complaints.
+
+Why would such a simple practice work? Gratitude appears to shift attention away from what is lacking and toward what is present. This reframing can interrupt the cycle of comparison and dissatisfaction that fuels low mood. It is not about denying problems or forcing false positivity, but about giving genuine good things their due weight.
+
+Common practices include writing down three things that went well each day, or composing a letter of thanks to someone who helped you. These exercises work best when they are specific and heartfelt rather than routine. Like any habit, gratitude strengthens with repetition, gradually tuning the mind to notice what is worth appreciating.`,
+  },
+  {
+    id: 'p16',
+    title: 'A Brief History of Money',
+    wordCount: 210,
+    difficultyLevel: 'beginner',
+    topic: 'Economics',
+    category: 'general',
+    estimatedMinutes: 1,
+    text: `Before money existed, people traded by barter — swapping goods directly. But barter has a flaw economists call the double coincidence of wants: to trade, each person must want exactly what the other offers. A baker who needs shoes must find a shoemaker who happens to want bread.
+
+To solve this, societies adopted commodity money: items widely accepted in exchange, such as salt, cattle, cowrie shells, or grain. These had value in themselves, but they were often bulky or perishable. Around 600 BC, the kingdom of Lydia minted some of the first standardised coins from precious metal, making trade faster and more reliable.
+
+Paper money came later, pioneered in China, where carrying heavy strings of coins had become impractical. Eventually currencies became fiat money — valuable not because of any metal backing, but because a government declares it legal tender and people trust it.
+
+Today money is increasingly digital, existing as numbers in bank databases rather than physical notes. Yet its core functions have not changed for thousands of years: money serves as a medium of exchange, a store of value, and a unit of account that lets us compare the worth of very different things.`,
+  },
+  {
+    id: 'p17',
+    title: 'Why the Sky Is Blue',
+    wordCount: 205,
+    difficultyLevel: 'beginner',
+    topic: 'Science',
+    category: 'science',
+    estimatedMinutes: 1,
+    text: `On a clear day the sky is a vivid blue, and the reason lies in the way sunlight interacts with the air. Although sunlight looks white, it is actually a mixture of all the colours of the rainbow, each with a different wavelength. Blue and violet light have short wavelengths; red and orange have long ones.
+
+As sunlight passes through the atmosphere, it collides with tiny molecules of gas. These molecules scatter short-wavelength light far more strongly than long-wavelength light — an effect known as Rayleigh scattering. Blue light is therefore bounced around the sky in all directions, so wherever you look, scattered blue light reaches your eyes. Violet is scattered even more, but our eyes are less sensitive to it, and some is absorbed high in the atmosphere.
+
+This same physics explains why sunsets glow red. When the Sun sits low on the horizon, its light must travel through much more atmosphere to reach us. Along that longer path, the blue light is scattered away entirely, leaving the reds and oranges to pass through. So the sky is not blue because it reflects the ocean — it is blue because air scatters sunlight.`,
+  },
+  {
+    id: 'p18',
+    title: 'The Rise of Antibiotic Resistance',
+    wordCount: 205,
+    difficultyLevel: 'intermediate',
+    topic: 'Science',
+    category: 'science',
+    estimatedMinutes: 2,
+    text: `The discovery of antibiotics in the twentieth century transformed medicine, turning once-fatal infections into routine illnesses. But that triumph is now under threat from a predictable evolutionary process: antibiotic resistance.
+
+Bacteria reproduce rapidly and mutate often. When a population is exposed to an antibiotic, most bacteria die, but any that carry a chance mutation allowing them to survive will live to reproduce. Within a few generations, the resistant strain dominates. Bacteria can also swap resistance genes directly with one another, spreading the trait across species.
+
+Human behaviour accelerates this process. Prescribing antibiotics for viral infections they cannot treat, failing to complete a course, and the heavy use of antibiotics in livestock farming all expose bacteria to the drugs unnecessarily, breeding resistance. The result is the emergence of dangerous strains such as MRSA, which resist many standard treatments.
+
+Public-health experts warn of a possible "post-antibiotic era" in which common infections and minor surgeries again become life-threatening. Slowing the trend requires antibiotic stewardship — using these drugs only when necessary and exactly as directed — alongside investment in new drugs and rapid diagnostic tests. Resistance cannot be eliminated, but its pace can be managed.`,
+  },
+  {
+    id: 'p19',
+    title: 'Intrinsic and Extrinsic Motivation',
+    wordCount: 205,
+    difficultyLevel: 'intermediate',
+    topic: 'Psychology',
+    category: 'psychology',
+    estimatedMinutes: 2,
+    text: `Why do we do the things we do? Psychologists distinguish between two broad sources of motivation. Extrinsic motivation comes from outside rewards or pressures — money, grades, praise, or the fear of punishment. Intrinsic motivation comes from within: we act because the activity itself is interesting, enjoyable, or meaningful.
+
+Both can drive behaviour, but they interact in surprising ways. In a classic finding called the overjustification effect, researchers found that paying people to do something they already enjoyed could actually reduce their interest in it. Once the reward stopped, they were less likely to continue than people who had never been paid. The external reward had crowded out the internal one.
+
+The influential self-determination theory, developed by Edward Deci and Richard Ryan, argues that intrinsic motivation flourishes when three psychological needs are met: autonomy, a sense of choice; competence, a feeling of growing mastery; and relatedness, connection to others. Environments that support these needs tend to produce deeper engagement.
+
+The implications reach into schools and workplaces. Relying too heavily on rewards and punishments can undermine the very curiosity and ownership that produce the best work. Lasting motivation often grows from meaning, not just incentives.`,
+  },
+  {
+    id: 'p20',
+    title: 'The Printing Press and the Spread of Ideas',
+    wordCount: 210,
+    difficultyLevel: 'intermediate',
+    topic: 'History',
+    category: 'general',
+    estimatedMinutes: 2,
+    text: `Around 1440, a German goldsmith named Johannes Gutenberg combined existing technologies — movable metal type, oil-based ink, and the screw press — into a system that could reproduce text quickly and cheaply. The consequences reshaped the world.
+
+Before printing, books were copied by hand, usually by monks, a process so slow and costly that a single volume could take months and cost as much as a house. Literacy was confined to a small elite. Gutenberg's press collapsed those costs. Within fifty years, printing shops across Europe had produced millions of books, and the price of knowledge plummeted.
+
+The effects rippled outward. The Protestant Reformation spread rapidly because Martin Luther's pamphlets could be printed faster than authorities could suppress them. The Scientific Revolution accelerated as researchers shared and built on one another's findings. Printing even helped standardise languages, as widely circulated texts fixed spelling and grammar that had once varied from town to town.
+
+Historians often compare the printing press to the internet: both dramatically lowered the cost of copying and distributing information, and both unleashed waves of social, religious, and political upheaval. A change in how ideas spread can transform what a society believes and how it is governed.`,
+  },
+  {
+    id: 'p21',
+    title: 'CRISPR and the Promise of Gene Editing',
+    wordCount: 215,
+    difficultyLevel: 'advanced',
+    topic: 'Science',
+    category: 'science',
+    estimatedMinutes: 2,
+    text: `For decades, altering an organism's DNA was slow, imprecise, and prohibitively expensive. That changed with CRISPR-Cas9, a gene-editing tool adapted from an ancient defence mechanism that bacteria use to fend off viruses.
+
+The system has two key components. A guide RNA is designed to match a specific sequence in the genome, and the Cas9 protein acts as molecular scissors, cutting the DNA at precisely that location. Once the strand is cut, the cell's own repair machinery can be harnessed to disable a faulty gene or insert a corrected one. What once required years and millions of dollars can now be attempted in a well-equipped lab in weeks.
+
+The potential applications are vast: correcting the mutations behind diseases such as sickle-cell anaemia, engineering crops that resist drought, and studying gene function with unprecedented ease. Early clinical successes have already restored health to some patients with inherited blood disorders.
+
+But the same power raises profound ethical questions, especially around editing the germline — changes that would be inherited by future generations. In 2018, a Chinese scientist provoked international condemnation by editing the genes of embryos. The discovery earned Jennifer Doudna and Emmanuelle Charpentier the 2020 Nobel Prize in Chemistry, even as society continues to debate its limits.`,
+  },
+  {
+    id: 'p22',
+    title: 'The Tragedy of the Commons',
+    wordCount: 210,
+    difficultyLevel: 'advanced',
+    topic: 'Economics',
+    category: 'general',
+    estimatedMinutes: 2,
+    text: `In 1968, ecologist Garrett Hardin popularised a powerful idea about why shared resources are so often destroyed. He imagined a common pasture open to all herders. Each herder benefits fully from adding one more animal, but the cost of overgrazing is shared by everyone. Acting rationally in their own interest, every herder keeps adding animals — until the pasture collapses. What is rational for each individual is ruinous for the group.
+
+This logic, known as the tragedy of the commons, appears wherever a valuable resource is shared and difficult to restrict: overfished oceans, depleted groundwater, polluted air, and the carbon emissions driving climate change. Each actor gains from exploitation while the harm is spread across all.
+
+Hardin saw only two solutions — government regulation or private ownership — but later research complicated that view. The political economist Elinor Ostrom, who won a Nobel Prize in 2009, documented communities around the world that had sustainably managed shared resources for centuries through their own rules, monitoring, and trust, without privatisation or top-down control.
+
+The commons problem remains one of the central challenges of our age. Climate change is, in effect, a global commons dilemma — and solving it demands cooperation on a scale humanity has rarely achieved.`,
+  },
+  {
+    id: 'p23',
+    title: 'The Replication Crisis',
+    wordCount: 210,
+    difficultyLevel: 'advanced',
+    topic: 'Psychology',
+    category: 'psychology',
+    estimatedMinutes: 2,
+    text: `Science advances by producing findings that others can reproduce. So it was alarming when, over the past fifteen years, researchers discovered that a large share of published studies — particularly in psychology and parts of medicine — could not be replicated when the experiments were carefully repeated.
+
+Several practices contributed to the problem. Small sample sizes produce unstable results that may not hold up. Publication bias means journals favour surprising, positive findings while ignoring null results, distorting the published record. And "p-hacking" — analysing data many different ways until a statistically significant result appears — can manufacture false discoveries that look rigorous. Some celebrated effects, such as the idea that adopting a "power pose" changes hormones and behaviour, have failed to replicate or remain hotly contested.
+
+The response has been a wave of reform. Researchers increasingly preregister their hypotheses and analysis plans before collecting data, removing the temptation to fish for results. Many now share their data openly, run larger studies, and treat direct replications as valuable rather than unglamorous.
+
+Far from discrediting science, the replication crisis is an example of its self-correcting nature at work. By scrutinising its own methods, the scientific community is building a more trustworthy foundation for future knowledge.`,
+  },
+  {
+    id: 'p24',
+    title: 'Strength Training and Healthy Aging',
+    wordCount: 215,
+    difficultyLevel: 'intermediate',
+    topic: 'Health',
+    category: 'lifestyle',
+    estimatedMinutes: 2,
+    text: `Strength training is often associated with young athletes and gym aesthetics, but its most important benefits may belong to older adults. Starting in our thirties, we gradually lose muscle mass in a process called sarcopenia, which accelerates with age. Left unchecked, it leads to frailty, falls, and loss of independence.
+
+Resistance training — lifting weights, using resistance bands, or even bodyweight exercises — directly counters this decline. It preserves and rebuilds muscle, but the benefits extend further. It strengthens bones, reducing the risk of osteoporosis and fractures. It improves balance and coordination, which helps prevent the falls that are a leading cause of injury in older people. And it enhances insulin sensitivity, helping regulate blood sugar.
+
+Crucially, research shows it is never too late to start. Studies of adults in their seventies, eighties, and even nineties have demonstrated significant gains in strength and mobility after just a few months of training. The body remains remarkably adaptable throughout life.
+
+Health authorities recommend strengthening all major muscle groups at least twice a week, alongside regular aerobic activity. Far from being optional or vain, strength training is increasingly seen as one of the most effective ways to extend not just lifespan, but the years of healthy, independent living.`,
+  },
 ];
 
 export const SAMPLE_QUESTIONS: Record<string, Question[]> = {
@@ -274,5 +466,77 @@ export const SAMPLE_QUESTIONS: Record<string, Question[]> = {
     { id: 'q12-2', passageId: 'p12', question: 'What is autophagy?', options: ['Automatic eating behaviour', 'The cellular process of clearing damaged proteins and organelles', 'A type of digestive enzyme', 'Rapid fat burning during exercise'], correctAnswer: 1 },
     { id: 'q12-3', passageId: 'p12', question: 'What is the brain\'s alternative fuel source during fasting?', options: ['Amino acids', 'Glycogen', 'Ketones', 'Lactate'], correctAnswer: 2 },
     { id: 'q12-4', passageId: 'p12', question: 'For whom is intermittent fasting NOT recommended without medical supervision?', options: ['Athletes and bodybuilders', 'People over age 50', 'Pregnant women and those with eating disorders', 'Vegetarians and vegans'], correctAnswer: 2 },
+  ],
+  p13: [
+    { id: 'q13-1', passageId: 'p13', question: 'How do vaccines protect against disease?', options: ['By killing germs already in the body', 'By training the immune system to recognise a pathogen in advance', 'By replacing damaged cells', 'By boosting overall metabolism'], correctAnswer: 1 },
+    { id: 'q13-2', passageId: 'p13', question: 'What is the role of memory cells?', options: ['They store nutrients', 'They linger and enable a fast defence if the real pathogen appears', 'They produce energy for the immune system', 'They remove the vaccine from the body'], correctAnswer: 1 },
+    { id: 'q13-3', passageId: 'p13', question: 'What is herd immunity?', options: ['Immunity passed from parent to child', 'When enough people are immune that a germ struggles to spread', 'A vaccine given only to animals', 'Natural immunity after surviving an infection'], correctAnswer: 1 },
+    { id: 'q13-4', passageId: 'p13', question: 'Which disease has been eradicated through vaccination?', options: ['Malaria', 'Tuberculosis', 'Smallpox', 'Influenza'], correctAnswer: 2 },
+  ],
+  p14: [
+    { id: 'q14-1', passageId: 'p14', question: 'What did a Stanford study find about walking?', options: ['It builds muscle quickly', 'It significantly boosts creative thinking', 'It cures insomnia', 'It replaces the need for other exercise'], correctAnswer: 1 },
+    { id: 'q14-2', passageId: 'p14', question: 'Why is a walk after a meal helpful?', options: ['It suppresses appetite', 'It helps regulate blood sugar', 'It instantly burns all the calories eaten', 'It prevents all weight gain'], correctAnswer: 1 },
+    { id: 'q14-3', passageId: 'p14', question: 'What does the passage say about the 10,000-steps goal?', options: ['It is the scientifically proven ideal', 'It began as a marketing slogan, with most benefits by about 7,000–8,000 steps', 'It is far too low for any benefit', 'It applies only to athletes'], correctAnswer: 1 },
+    { id: 'q14-4', passageId: 'p14', question: 'What makes walking so accessible?', options: ['It requires a gym membership', 'It needs no equipment, membership, or special skill', 'It must be done outdoors', 'It works only for young people'], correctAnswer: 1 },
+  ],
+  p15: [
+    { id: 'q15-1', passageId: 'p15', question: 'How do researchers define gratitude?', options: ['Simple politeness toward others', 'Noticing and appreciating the good things in life', 'Avoiding all negative emotions', 'Rewarding yourself for success'], correctAnswer: 1 },
+    { id: 'q15-2', passageId: 'p15', question: 'What did Robert Emmons\'s journaling studies find?', options: ['No measurable effects', 'The gratitude group reported more happiness and better sleep', 'Writing about hassles improved mood the most', 'Gratitude reduced motivation'], correctAnswer: 1 },
+    { id: 'q15-3', passageId: 'p15', question: 'How does gratitude appear to improve mood?', options: ['By denying that problems exist', 'By shifting attention from what is lacking to what is present', 'By increasing competition with others', 'By suppressing all emotion'], correctAnswer: 1 },
+    { id: 'q15-4', passageId: 'p15', question: 'When are gratitude exercises most effective?', options: ['When done quickly and routinely', 'When specific and heartfelt', 'When kept completely secret', 'Only when written to strangers'], correctAnswer: 1 },
+  ],
+  p16: [
+    { id: 'q16-1', passageId: 'p16', question: 'What is the "double coincidence of wants"?', options: ['A type of ancient coin', 'The need for each trader to want exactly what the other offers', 'A banking term for interest', 'A modern digital payment system'], correctAnswer: 1 },
+    { id: 'q16-2', passageId: 'p16', question: 'Where were some of the first standardised coins minted?', options: ['China', 'Rome', 'The kingdom of Lydia', 'Egypt'], correctAnswer: 2 },
+    { id: 'q16-3', passageId: 'p16', question: 'What is fiat money?', options: ['Money backed by gold', 'Money valuable because a government declares it legal tender and people trust it', 'Money made only of precious metal', 'Money used exclusively in China'], correctAnswer: 1 },
+    { id: 'q16-4', passageId: 'p16', question: 'Which is NOT listed as a core function of money?', options: ['Medium of exchange', 'Store of value', 'Unit of account', 'Source of happiness'], correctAnswer: 3 },
+  ],
+  p17: [
+    { id: 'q17-1', passageId: 'p17', question: 'What is sunlight actually made of?', options: ['Only blue light', 'A mixture of all the colours, each with a different wavelength', 'Pure white energy with no colour', 'Mostly red light'], correctAnswer: 1 },
+    { id: 'q17-2', passageId: 'p17', question: 'What effect makes the sky appear blue?', options: ['Reflection from the ocean', 'Rayleigh scattering of short-wavelength light by air molecules', 'Absorption of red light by clouds', 'The Sun emitting blue light'], correctAnswer: 1 },
+    { id: 'q17-3', passageId: 'p17', question: 'Why do sunsets appear red?', options: ['The Sun changes colour at dusk', 'Light travels through more atmosphere, scattering the blue away', 'The ocean reflects red light upward', 'Dust in the air is red'], correctAnswer: 1 },
+    { id: 'q17-4', passageId: 'p17', question: 'Why don\'t we see the sky as violet, even though violet scatters more?', options: ['Violet is not present in sunlight', 'Our eyes are less sensitive to it and some is absorbed high up', 'Violet light travels too slowly', 'Clouds block all violet light'], correctAnswer: 1 },
+  ],
+  p18: [
+    { id: 'q18-1', passageId: 'p18', question: 'How does antibiotic resistance arise in a bacterial population?', options: ['Bacteria consciously choose to resist', 'Survivors of a chance mutation reproduce until the resistant strain dominates', 'Antibiotics create brand-new bacteria', 'Resistance is inherited from humans'], correctAnswer: 1 },
+    { id: 'q18-2', passageId: 'p18', question: 'How can bacteria spread resistance beyond reproduction?', options: ['By swapping resistance genes directly with one another', 'Only through the air', 'By infecting viruses', 'They cannot spread it at all'], correctAnswer: 0 },
+    { id: 'q18-3', passageId: 'p18', question: 'Which behaviour accelerates resistance?', options: ['Completing a full course of antibiotics', 'Using antibiotics for viral infections and heavily in livestock', 'Avoiding antibiotics when they are not needed', 'Getting vaccinated'], correctAnswer: 1 },
+    { id: 'q18-4', passageId: 'p18', question: 'What is "antibiotic stewardship"?', options: ['Banning all antibiotics', 'Using antibiotics only when necessary and exactly as directed', 'Giving antibiotics to farm animals', 'Taking antibiotics to prevent illness'], correctAnswer: 1 },
+  ],
+  p19: [
+    { id: 'q19-1', passageId: 'p19', question: 'What is intrinsic motivation?', options: ['Acting for money or praise', 'Acting because the activity itself is interesting or meaningful', 'Acting only out of fear', 'Acting only under supervision'], correctAnswer: 1 },
+    { id: 'q19-2', passageId: 'p19', question: 'What is the overjustification effect?', options: ['Rewards always increase motivation', 'Paying people for something they enjoy can reduce their interest in it', 'People consistently overestimate their abilities', 'Punishment improves performance'], correctAnswer: 1 },
+    { id: 'q19-3', passageId: 'p19', question: 'Which three needs does self-determination theory emphasise?', options: ['Money, status, and power', 'Autonomy, competence, and relatedness', 'Speed, accuracy, and effort', 'Safety, food, and shelter'], correctAnswer: 1 },
+    { id: 'q19-4', passageId: 'p19', question: 'What is a key implication for schools and workplaces?', options: ['Always use more rewards', 'Over-relying on rewards and punishments can undermine genuine engagement', 'Motivation cannot be influenced at all', 'Praise should be avoided entirely'], correctAnswer: 1 },
+  ],
+  p20: [
+    { id: 'q20-1', passageId: 'p20', question: 'What did Gutenberg combine to create his printing system?', options: ['Paper, ink, and early computers', 'Movable metal type, oil-based ink, and the screw press', 'Steam power and metal type', 'Photography and ink'], correctAnswer: 1 },
+    { id: 'q20-2', passageId: 'p20', question: 'How were books produced before the printing press?', options: ['In large factories', 'Copied by hand, slowly and expensively', 'By early mechanical robots', 'They did not exist'], correctAnswer: 1 },
+    { id: 'q20-3', passageId: 'p20', question: 'How did printing affect the Protestant Reformation?', options: ['It slowed the Reformation down', 'Luther\'s pamphlets spread faster than authorities could suppress them', 'It had no measurable effect', 'It was used only by the Church'], correctAnswer: 1 },
+    { id: 'q20-4', passageId: 'p20', question: 'Why do historians compare the printing press to the internet?', options: ['Both used electricity', 'Both dramatically lowered the cost of copying and distributing information', 'Both were invented in Germany', 'Both were controlled by governments'], correctAnswer: 1 },
+  ],
+  p21: [
+    { id: 'q21-1', passageId: 'p21', question: 'Where does the CRISPR system originate?', options: ['A defence mechanism bacteria use against viruses', 'Human stem cells', 'A fully synthetic laboratory molecule', 'Plant chloroplasts'], correctAnswer: 0 },
+    { id: 'q21-2', passageId: 'p21', question: 'What role does the Cas9 protein play?', options: ['It designs the guide RNA', 'It acts as molecular scissors, cutting DNA at a target location', 'It repairs every mutation automatically', 'It copies the entire genome'], correctAnswer: 1 },
+    { id: 'q21-3', passageId: 'p21', question: 'Why is germline editing especially controversial?', options: ['It is simply too expensive', 'The changes would be inherited by future generations', 'It only works in plants', 'It cannot be done with CRISPR'], correctAnswer: 1 },
+    { id: 'q21-4', passageId: 'p21', question: 'Who received the 2020 Nobel Prize in Chemistry for CRISPR?', options: ['Watson and Crick', 'Doudna and Charpentier', 'Mendel and Darwin', 'Franklin and Wilkins'], correctAnswer: 1 },
+  ],
+  p22: [
+    { id: 'q22-1', passageId: 'p22', question: 'What is the core of the tragedy of the commons?', options: ['Shared resources are always owned by governments', 'What is rational for each individual can be ruinous for the group', 'People are naturally generous with shared resources', 'Shared resources never run out'], correctAnswer: 1 },
+    { id: 'q22-2', passageId: 'p22', question: 'Which is an example of the commons problem?', options: ['A privately owned farm', 'Overfished oceans and carbon emissions', 'A locked private warehouse', 'A personal savings account'], correctAnswer: 1 },
+    { id: 'q22-3', passageId: 'p22', question: 'What did Elinor Ostrom\'s research show?', options: ['Only governments can manage shared resources', 'Communities can sustainably self-manage shared resources through their own rules', 'The commons problem is a myth', 'Privatisation always fails'], correctAnswer: 1 },
+    { id: 'q22-4', passageId: 'p22', question: 'Why is climate change described as a global commons dilemma?', options: ['It affects only one country', 'Each actor gains from emitting while the harm is shared by all', 'It has already been fully solved', 'It involves no shared resources'], correctAnswer: 1 },
+  ],
+  p23: [
+    { id: 'q23-1', passageId: 'p23', question: 'What is the replication crisis?', options: ['A shortage of working scientists', 'The discovery that many published findings cannot be reproduced', 'A dispute over research funding', 'A type of statistical software'], correctAnswer: 1 },
+    { id: 'q23-2', passageId: 'p23', question: 'What is publication bias?', options: ['Journals favouring surprising positive findings over null results', 'Bias against famous authors', 'A preference for very old studies', 'Publishing research too slowly'], correctAnswer: 0 },
+    { id: 'q23-3', passageId: 'p23', question: 'What is "p-hacking"?', options: ['Stealing another lab\'s data', 'Analysing data many ways until a significant result appears', 'Hacking into journal websites', 'A method for teaching statistics'], correctAnswer: 1 },
+    { id: 'q23-4', passageId: 'p23', question: 'How does preregistration help?', options: ['It guarantees positive results', 'It commits researchers to hypotheses and analysis plans before collecting data', 'It speeds up publication', 'It automatically increases sample size'], correctAnswer: 1 },
+  ],
+  p24: [
+    { id: 'q24-1', passageId: 'p24', question: 'What is sarcopenia?', options: ['A bone infection', 'The gradual loss of muscle mass with age', 'A type of strength training', 'A heart condition'], correctAnswer: 1 },
+    { id: 'q24-2', passageId: 'p24', question: 'Besides building muscle, what is another benefit of resistance training?', options: ['It weakens the bones over time', 'It strengthens bones and improves balance', 'It reduces insulin sensitivity', 'It has no other effects'], correctAnswer: 1 },
+    { id: 'q24-3', passageId: 'p24', question: 'What does research say about starting strength training late in life?', options: ['It is dangerous after age 60', 'Even adults in their 70s–90s can make significant gains', 'It only works for young people', 'Gains are impossible after age 50'], correctAnswer: 1 },
+    { id: 'q24-4', passageId: 'p24', question: 'How often do health authorities recommend strengthening major muscle groups?', options: ['Every single day', 'At least twice a week', 'Once a month', 'Only when convenient'], correctAnswer: 1 },
   ],
 };
