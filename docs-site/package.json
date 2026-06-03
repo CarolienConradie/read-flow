@@ -1,0 +1,26 @@
+{
+  "name": "readflow-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Documentation for the ReadFlow app — pulls real design tokens from the mobile app.",
+  "scripts": {
+    "sync:tokens": "node scripts/sync-theme.mjs",
+    "predev": "npm run sync:tokens",
+    "prebuild": "npm run sync:tokens",
+    "dev": "next dev -p 4000",
+    "build": "next build",
+    "start": "next start -p 4000"
+  },
+  "dependencies": {
+    "next": "^14.2.5",
+    "nextra": "^2.13.4",
+    "nextra-theme-docs": "^2.13.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.0",
+    "@types/react": "^18.3.3",
+    "typescript": "^5.6.0"
+  }
+}

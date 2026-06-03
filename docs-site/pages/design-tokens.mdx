@@ -1,0 +1,31 @@
+import { ColorSwatches, TypeScale, SpacingScale, RadiiScale } from '../components/Tokens'
+
+# Design tokens
+
+These render the **real tokens** straight from the app's theme
+(`mobile/src/constants/theme.ts`), synced into the docs on every build by
+`scripts/sync-theme.mjs`. If they look right here, they're right in the app — there's no second copy
+to drift.
+
+## Colors
+
+A warm, low-glare "linen" palette: an off-white background, near-black ink, a calm slate-blue accent,
+and semantic colors for success / warning / error / streak.
+
+<ColorSwatches />
+
+## Typography
+
+A single modular type scale (`xs`–`4xl`) with four weights.
+
+<TypeScale />
+
+## Spacing
+
+A consistent spacing scale used for padding, gaps, and margins throughout the app.
+
+<SpacingScale />
+
+## Radii
+
+<RadiiScale />
