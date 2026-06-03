@@ -43,14 +43,14 @@ const GOAL_DONE_MESSAGES: MotivationalMessage[] = [
 ];
 
 const IMPROVEMENT_MESSAGES: MotivationalMessage[] = [
-  { headline: 'You\'re getting faster', sub: 'Your recent sessions show an upward trend. Stay on it.', cta: 'Keep training' },
-  { headline: 'Speed is climbing', sub: 'Progress is happening — you just can\'t always feel it.', cta: 'Another session' },
+  { headline: 'You\'re improving', sub: 'Your recent sessions are trending up. Stay on it.', cta: 'Keep training' },
+  { headline: 'Progress is showing', sub: 'Speed and understanding are moving together — that\'s the goal.', cta: 'Another session' },
 ];
 
 const COMPREHENSION_WARNING: MotivationalMessage = {
-  headline: 'Slow down to go faster',
-  sub: 'Your comprehension is dipping. Reading slower now builds speed later.',
-  cta: 'Practise retention',
+  headline: 'Slow down to absorb more',
+  sub: 'Your comprehension is dipping. Reading a little slower is what makes it stick.',
+  cta: 'Focus on understanding',
 };
 
 const RETURN_MESSAGES: MotivationalMessage[] = [
@@ -114,11 +114,11 @@ export function getStreakMilestoneMessage(streak: number): string | null {
 }
 
 export function getSessionCompletionMessage(wpm: number, comprehension: number, isPersonalBest: boolean): string {
-  if (isPersonalBest) return '🏆 New personal best — your ceiling just moved.';
-  if (comprehension >= 90 && wpm >= 250) return 'Peak performance. Speed and understanding in sync.';
+  if (isPersonalBest) return '🏆 New personal best — your effective speed just moved.';
+  if (comprehension >= 90 && wpm >= 250) return 'Speed and understanding in sync — that\'s exactly the goal.';
   if (comprehension >= 85) return 'Excellent comprehension. The understanding is there.';
-  if (wpm >= 300) return 'Fast session. Watch the comprehension holds.';
-  if (comprehension < 50) return 'Reading slower will actually speed you up long-term.';
+  if (wpm >= 300 && comprehension < 70) return 'Quick read — just make sure the understanding keeps up.';
+  if (comprehension < 50) return 'Try reading a little slower — understanding is what compounds.';
   return 'Good session. Consistency beats intensity.';
 }
 

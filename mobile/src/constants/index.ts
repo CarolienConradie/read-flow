@@ -20,14 +20,14 @@ export const COMPREHENSION_LABELS: Record<string, string> = {
 export const ONBOARDING_SLIDES = [
   {
     id: '1',
-    title: 'Train Your Reading',
-    subtitle: 'Build reading speed and comprehension through structured daily sessions',
+    title: 'Read Better, Remember More',
+    subtitle: 'Build comprehension and retention through short, focused daily sessions',
     icon: '📖',
   },
   {
     id: '2',
-    title: 'Track Your Progress',
-    subtitle: 'Watch your WPM climb and comprehension deepen over time',
+    title: 'See Honest Progress',
+    subtitle: 'Effective speed, comprehension, and streaks — measured truthfully',
     icon: '📈',
   },
   {
