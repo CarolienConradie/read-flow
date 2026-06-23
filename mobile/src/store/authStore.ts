@@ -13,6 +13,7 @@ import { auth } from '../config/firebase';
 import { AuthState, User } from '../types';
 
 interface AuthStore extends AuthState {
+  isSubmitting: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
   loginWithGoogleCredential: (idToken: string) => Promise<void>;
@@ -31,7 +32,7 @@ function mapFirebaseUser(firebaseUser: any): User {
   };
 }
 
-function friendlyError(code: string): string {
+function friendlyError(code: string, message?: string): string {
   switch (code) {
     case 'auth/user-not-found':
     case 'auth/invalid-credential':
@@ -48,8 +49,10 @@ function friendlyError(code: string): string {
       return 'Too many attempts. Try again later.';
     case 'auth/network-request-failed':
       return 'No internet connection. Check your network and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is not enabled. Enable it in Firebase Console → Authentication → Sign-in method.';
     default:
-      return 'Something went wrong. Please try again.';
+      return message || `Something went wrong (${code || 'unknown'}). Please try again.`;
   }
 }
 
@@ -57,63 +60,64 @@ export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
   token: null,
   isAuthenticated: false,
-  isLoading: true,  // start true so SplashScreen shows while onAuthStateChanged fires
+  isLoading: true,
+  isSubmitting: false,
   error: null,
 
   login: async (email, password) => {
-    set({ isLoading: true, error: null });
+    set({ isSubmitting: true, error: null });
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const user = mapFirebaseUser(cred.user);
       const token = await cred.user.getIdToken();
-      set({ user, token, isAuthenticated: true, isLoading: false });
+      set({ user, token, isAuthenticated: true, isSubmitting: false });
     } catch (err: any) {
-      set({ error: friendlyError(err.code ?? ''), isLoading: false });
+      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
     }
   },
 
   signup: async (name, email, password) => {
-    set({ isLoading: true, error: null });
+    set({ isSubmitting: true, error: null });
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: name.trim() });
       const user = mapFirebaseUser({ ...cred.user, displayName: name.trim() });
       const token = await cred.user.getIdToken();
-      set({ user, token, isAuthenticated: true, isLoading: false });
+      set({ user, token, isAuthenticated: true, isSubmitting: false });
     } catch (err: any) {
-      set({ error: friendlyError(err.code ?? ''), isLoading: false });
+      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
     }
   },
 
   loginWithGoogleCredential: async (idToken) => {
-    set({ isLoading: true, error: null });
+    set({ isSubmitting: true, error: null });
     try {
       const googleCredential = GoogleAuthProvider.credential(idToken);
       const cred = await signInWithCredential(auth, googleCredential);
       const user = mapFirebaseUser(cred.user);
       const token = await cred.user.getIdToken();
-      set({ user, token, isAuthenticated: true, isLoading: false });
+      set({ user, token, isAuthenticated: true, isSubmitting: false });
     } catch (err: any) {
-      set({ error: friendlyError(err.code ?? ''), isLoading: false });
+      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
     }
   },
 
   logout: async () => {
-    set({ isLoading: true });
+    set({ isSubmitting: true });
     try {
       await signOut(auth);
     } finally {
-      set({ user: null, token: null, isAuthenticated: false, isLoading: false });
+      set({ user: null, token: null, isAuthenticated: false, isSubmitting: false });
     }
   },
 
   forgotPassword: async (email) => {
-    set({ isLoading: true, error: null });
+    set({ isSubmitting: true, error: null });
     try {
       await sendPasswordResetEmail(auth, email);
-      set({ isLoading: false });
+      set({ isSubmitting: false });
     } catch (err: any) {
-      set({ error: friendlyError(err.code ?? ''), isLoading: false });
+      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
     }
   },
 

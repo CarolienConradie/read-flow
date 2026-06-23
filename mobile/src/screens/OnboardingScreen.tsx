@@ -3,9 +3,9 @@ import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
   TouchableOpacity,
   Animated,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -15,7 +15,7 @@ import { RootStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { Button } from '../components/common';
 
-const { width } = Dimensions.get('window');
+const useNativeDriver = Platform.OS !== 'web';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -68,8 +68,8 @@ export default function OnboardingScreen() {
     fadeAnim.setValue(0);
     slideAnim.setValue(20);
     Animated.parallel([
-      Animated.timing(fadeAnim,  { toValue: 1, duration: 320, useNativeDriver: true }),
-      Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 8, useNativeDriver: true }),
+      Animated.timing(fadeAnim,  { toValue: 1, duration: 320, useNativeDriver }),
+      Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 8, useNativeDriver }),
     ]).start();
   };
 
@@ -78,7 +78,7 @@ export default function OnboardingScreen() {
       Animated.timing(dotWidths[i], {
         toValue: i === index ? 24 : 6,
         duration: 250,
-        useNativeDriver: false,
+        useNativeDriver,
       }).start();
     });
   };
@@ -88,7 +88,7 @@ export default function OnboardingScreen() {
   }, []);
 
   const goTo = (index: number) => {
-    Animated.timing(fadeAnim, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => {
+    Animated.timing(fadeAnim, { toValue: 0, duration: 180, useNativeDriver }).start(() => {
       setActiveIndex(index);
       animateDots(index);
       animateIn();
@@ -205,6 +205,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing['2xl'],
     gap: Spacing.lg,
+    maxWidth: 480,
+    alignSelf: 'center',
+    width: '100%',
   },
 
   iconRing: {
@@ -240,25 +243,29 @@ const styles = StyleSheet.create({
     maxWidth: 300,
   },
 
-  statsRow: { flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.sm },
+  statsRow: { flexDirection: 'row', gap: Spacing.base, marginTop: Spacing.sm },
   statPill: {
-    flex: 1,
+    minWidth: 120,
     alignItems: 'center',
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.base,
+    paddingHorizontal: Spacing.xl,
     borderRadius: Radii.lg,
     borderWidth: 1.5,
     backgroundColor: Colors.surface,
     gap: 4,
     ...Shadows.sm,
   },
-  statValue: { fontSize: Typography.fontSizes.xl, fontWeight: Typography.fontWeights.bold },
-  statLabel: { fontSize: Typography.fontSizes.xs, color: Colors.textTertiary, textAlign: 'center' },
+  statValue: { fontSize: Typography.fontSizes.lg, fontWeight: Typography.fontWeights.bold },
+  statLabel: { fontSize: Typography.fontSizes.sm, color: Colors.textTertiary, textAlign: 'center' },
 
   footer: {
     paddingHorizontal: Spacing['2xl'],
     paddingBottom: Spacing['3xl'],
     gap: Spacing.lg,
     alignItems: 'center',
+    maxWidth: 480,
+    alignSelf: 'center',
+    width: '100%',
   },
   dots: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
   dot: { height: 6, borderRadius: Radii.full },

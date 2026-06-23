@@ -14,15 +14,22 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
 import { AuthStackParamList } from '../types';
 import { Colors, Typography, Spacing } from '../constants/theme';
 import { useAuthStore } from '../store';
 import { Button, Input } from '../components/common';
 
-// Required for OAuth redirect to complete in-app on iOS/Android
-WebBrowser.maybeCompleteAuthSession();
+const isWeb = Platform.OS === 'web';
+
+let Google: typeof import('expo-auth-session/providers/google') | null = null;
+let WebBrowser: typeof import('expo-web-browser') | null = null;
+if (!isWeb) {
+  try {
+    WebBrowser = require('expo-web-browser');
+    Google = require('expo-auth-session/providers/google');
+    WebBrowser?.maybeCompleteAuthSession();
+  } catch {}
+}
 
 const schema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -32,9 +39,17 @@ type FormData = z.infer<typeof schema>;
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
 
+function useGoogleAuth() {
+  if (!Google) return [null, null, () => {}] as const;
+  return Google.useAuthRequest({
+    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+  });
+}
+
 export default function LoginScreen() {
   const navigation = useNavigation<Nav>();
-  const { login, loginWithGoogleCredential, isLoading, error, clearError } = useAuthStore();
+  const { login, loginWithGoogleCredential, isSubmitting, error, clearError } = useAuthStore();
 
   const {
     control,
@@ -42,11 +57,7 @@ export default function LoginScreen() {
     formState: { errors },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
-  // Google OAuth request
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-  });
+  const [request, response, promptAsync] = useGoogleAuth();
 
   useEffect(() => {
     if (response?.type === 'success') {
@@ -67,85 +78,89 @@ export default function LoginScreen() {
         style={styles.flex}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <Text style={styles.title}>Welcome back</Text>
-            <Text style={styles.subtitle}>Sign in to continue your reading practice</Text>
-          </View>
+          <View style={styles.content}>
+            <View style={styles.header}>
+              <Text style={styles.title}>Welcome back</Text>
+              <Text style={styles.subtitle}>Sign in to continue your reading practice</Text>
+            </View>
 
-          <View style={styles.form}>
-            <Controller
-              control={control}
-              name="email"
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  label="Email"
-                  placeholder="you@example.com"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  onChangeText={onChange}
-                  value={value}
-                  error={errors.email?.message}
-                />
-              )}
-            />
-            <Controller
-              control={control}
-              name="password"
-              render={({ field: { onChange, value } }) => (
-                <Input
-                  label="Password"
-                  placeholder="••••••••"
-                  secureTextEntry
-                  secureToggle
-                  onChangeText={onChange}
-                  value={value}
-                  error={errors.password?.message}
-                />
-              )}
-            />
+            <View style={styles.form}>
+              <Controller
+                control={control}
+                name="email"
+                render={({ field: { onChange, value } }) => (
+                  <Input
+                    label="Email"
+                    placeholder="you@example.com"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    onChangeText={onChange}
+                    value={value}
+                    error={errors.email?.message}
+                  />
+                )}
+              />
+              <Controller
+                control={control}
+                name="password"
+                render={({ field: { onChange, value } }) => (
+                  <Input
+                    label="Password"
+                    placeholder="••••••••"
+                    secureTextEntry
+                    secureToggle
+                    onChangeText={onChange}
+                    value={value}
+                    error={errors.password?.message}
+                  />
+                )}
+              />
 
-            {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
+              {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
 
-            <Button
-              label="Sign In"
-              onPress={handleSubmit(onSubmit)}
-              loading={isLoading}
-              fullWidth
-              size="lg"
-              style={styles.submitBtn}
-            />
+              <Button
+                label="Sign In"
+                onPress={handleSubmit(onSubmit)}
+                loading={isSubmitting}
+                fullWidth
+                size="lg"
+                style={styles.submitBtn}
+              />
 
-            <TouchableOpacity
-              onPress={() => navigation.navigate('ForgotPassword')}
-              style={styles.forgotBtn}
-            >
-              <Text style={styles.forgotText}>Forgot password?</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('ForgotPassword')}
+                style={styles.forgotBtn}
+              >
+                <Text style={styles.forgotText}>Forgot password?</Text>
+              </TouchableOpacity>
+            </View>
 
-          {/* Divider */}
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
+            {!isWeb && (
+              <>
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>or</Text>
+                  <View style={styles.dividerLine} />
+                </View>
 
-          {/* Google Sign-In */}
-          <TouchableOpacity
-            style={styles.googleBtn}
-            onPress={() => promptAsync()}
-            disabled={!request || isLoading}
-            activeOpacity={0.75}
-          >
-            <Text style={styles.googleIcon}>G</Text>
-            <Text style={styles.googleLabel}>Continue with Google</Text>
-          </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.googleBtn}
+                  onPress={() => promptAsync()}
+                  disabled={!request || isSubmitting}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.googleIcon}>G</Text>
+                  <Text style={styles.googleLabel}>Continue with Google</Text>
+                </TouchableOpacity>
+              </>
+            )}
 
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
-              <Text style={styles.link}>Create one</Text>
-            </TouchableOpacity>
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>Don't have an account? </Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
+                <Text style={styles.link}>Create one</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -161,7 +176,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing['2xl'],
     paddingTop: Spacing['4xl'],
     paddingBottom: Spacing['3xl'],
+  },
+  content: {
     gap: Spacing['2xl'],
+    width: '100%',
+    maxWidth: 400,
+    alignSelf: 'center',
   },
   header: { gap: Spacing.sm },
   title: {

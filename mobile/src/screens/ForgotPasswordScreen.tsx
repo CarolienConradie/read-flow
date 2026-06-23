@@ -28,7 +28,7 @@ type Nav = NativeStackNavigationProp<AuthStackParamList>;
 
 export default function ForgotPasswordScreen() {
   const navigation = useNavigation<Nav>();
-  const { forgotPassword, isLoading, error, clearError } = useAuthStore();
+  const { forgotPassword, isSubmitting, error, clearError } = useAuthStore();
   const [sent, setSent] = useState(false);
 
   const { control, handleSubmit, getValues, formState: { errors } } = useForm<FormData>({
@@ -98,7 +98,7 @@ export default function ForgotPasswordScreen() {
                 <Button
                   label="Send Reset Link"
                   onPress={handleSubmit(onSubmit)}
-                  loading={isLoading}
+                  loading={isSubmitting}
                   fullWidth
                   size="lg"
                   style={styles.submitBtn}
@@ -122,6 +122,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing['2xl'],
     paddingBottom: Spacing['3xl'],
     gap: Spacing['2xl'],
+    maxWidth: 400,
+    alignSelf: 'center',
+    width: '100%',
   },
 
   back: { alignSelf: 'flex-start' },
