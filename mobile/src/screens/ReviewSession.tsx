@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { notifySuccess, notifyWarning } from '../utils/haptics';
 import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useAuthStore, useReviewStore } from '../store';
 import { ProgressBar } from '../components/common';
@@ -77,8 +77,8 @@ export default function ReviewSession({ onClose, mode = 'due' }: Props) {
     setRevealed(true);
     if (correct) setCorrectCount((c) => c + 1);
     try {
-      if (correct) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      else Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      if (correct) notifySuccess();
+      else notifyWarning();
     } catch {}
     if (user) gradeItem(current.questionId, correct, user.id);
   };

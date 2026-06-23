@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as Haptics from 'expo-haptics';
+import { impactLight, notifySuccess, notifyWarning } from '../utils/haptics';
 import { SessionStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { useAuthStore, useProgressStore, useSessionStore, useReviewStore } from '../store';
@@ -105,10 +105,10 @@ export default function ResultsScreen() {
       // Haptics
       try {
         const haptic = isSkim
-          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
+          ? notifyWarning()
           : result.grade === 'S' || result.grade === 'A'
-            ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-            : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            ? notifySuccess()
+            : impactLight();
         await haptic;
       } catch {}
     };
@@ -121,7 +121,7 @@ export default function ResultsScreen() {
   }, []);
 
   const goAgain = async () => {
-    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+    try { await impactLight(); } catch {}
     resetSession();
     navigation.navigate('SessionSetup');
   };

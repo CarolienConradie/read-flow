@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as Haptics from 'expo-haptics';
+import { selection, impactMedium } from '../utils/haptics';
 import { SessionStackParamList, DifficultyLevel, PassageCategory, Passage } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { useSessionStore, useProgressStore } from '../store';
@@ -92,12 +92,12 @@ export default function SessionSetupScreen() {
   }, [filters.difficulty, filters.category]);
 
   const handleShuffle = () => {
-    try { Haptics.selectionAsync(); } catch {}
+    try { selection(); } catch {}
     advancePassage();
   };
 
   const handleSelectPassage = (p: Passage) => {
-    try { Haptics.selectionAsync(); } catch {}
+    try { selection(); } catch {}
     loadPassage(p.id);
     setShowCustomise(false);
     Animated.timing(customiseAnim, { toValue: 0, duration: 200, useNativeDriver: false }).start();
@@ -105,7 +105,7 @@ export default function SessionSetupScreen() {
 
   const handleStart = async () => {
     if (!currentPassage) return;
-    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+    try { await impactMedium(); } catch {}
     navigation.navigate('Reading', { passage: currentPassage });
   };
 
@@ -206,7 +206,7 @@ export default function SessionSetupScreen() {
                   <TouchableOpacity
                     key={d.value}
                     style={[styles.pill, active && { backgroundColor: d.color, borderColor: d.color }]}
-                    onPress={() => { try { Haptics.selectionAsync(); } catch {}; setFilters({ difficulty: d.value }); }}
+                    onPress={() => { try { selection(); } catch {}; setFilters({ difficulty: d.value }); }}
                     activeOpacity={0.75}
                   >
                     <Text style={[styles.pillText, active && styles.pillTextActive]}>{d.label}</Text>
@@ -224,7 +224,7 @@ export default function SessionSetupScreen() {
                   <TouchableOpacity
                     key={c.value}
                     style={[styles.pill, active && { backgroundColor: Colors.accent, borderColor: Colors.accent }]}
-                    onPress={() => { try { Haptics.selectionAsync(); } catch {}; setFilters({ category: c.value }); }}
+                    onPress={() => { try { selection(); } catch {}; setFilters({ category: c.value }); }}
                     activeOpacity={0.75}
                   >
                     <Text style={styles.pillText}>

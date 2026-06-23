@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import * as Haptics from 'expo-haptics';
+import { impactMedium } from '../utils/haptics';
 import { MainTabParamList } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { useAuthStore, useProgressStore, useReviewStore } from '../store';
@@ -116,7 +116,7 @@ export default function HomeDashboardScreen() {
   const milestoneMsg   = useMemo(() => getStreakMilestoneMessage(stats.streak), [stats.streak]);
 
   const handleStartSession = async () => {
-    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+    try { await impactMedium(); } catch {}
     navigation.navigate('Session');
   };
 
