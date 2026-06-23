@@ -1,6 +1,7 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { initializeAuth, getAuth, getReactNativePersistence } from 'firebase/auth';
+import { initializeAuth, getAuth, getReactNativePersistence, browserLocalPersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,8 +39,12 @@ const app = isFirstInit ? initializeApp(firebaseConfig) : getApps()[0];
 
 // initializeAuth must only be called once per app instance.
 // On hot-reload getApps() is non-empty, so we fall back to getAuth().
+const persistence = Platform.OS === 'web'
+  ? browserLocalPersistence
+  : getReactNativePersistence(AsyncStorage);
+
 export const auth = isFirstInit
-  ? initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) })
+  ? initializeAuth(app, { persistence })
   : getAuth(app);
 
 export const db = getFirestore(app);

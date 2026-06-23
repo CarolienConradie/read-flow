@@ -30,3 +30,22 @@ html = html.replace(
 
 writeFileSync(htmlPath, html);
 console.log('PWA tags injected into dist/index.html');
+
+// Patch import.meta.env in the JS bundle (zustand uses it, breaks non-module scripts)
+import { readdirSync } from 'fs';
+const jsDir = resolve(__dirname, '../dist/_expo/static/js/web');
+try {
+  for (const file of readdirSync(jsDir)) {
+    if (!file.endsWith('.js')) continue;
+    const jsPath = resolve(jsDir, file);
+    let js = readFileSync(jsPath, 'utf-8');
+    if (js.includes('import.meta.env')) {
+      js = js.replaceAll('import.meta.env?import.meta.env.MODE:void 0', '"production"');
+      js = js.replaceAll('import.meta.env', '({MODE:"production"})');
+      writeFileSync(jsPath, js);
+      console.log(`Patched import.meta.env in ${file}`);
+    }
+  }
+} catch (e) {
+  console.log('JS patch skipped:', e.message);
+}
