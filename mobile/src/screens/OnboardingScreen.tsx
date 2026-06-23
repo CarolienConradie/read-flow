@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as Haptics from 'expo-haptics';
+import { impactLight } from '../utils/haptics';
 import { RootStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { Button } from '../components/common';
@@ -96,7 +96,7 @@ export default function OnboardingScreen() {
   };
 
   const handleNext = async () => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    await impactLight();
     if (activeIndex < SLIDES.length - 1) {
       goTo(activeIndex + 1);
     } else {

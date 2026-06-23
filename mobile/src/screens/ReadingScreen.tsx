@@ -11,7 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as Haptics from 'expo-haptics';
+import { impactLight, impactMedium, selection, notifySuccess } from '../utils/haptics';
 import { SessionStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useSessionStore } from '../store';
@@ -118,7 +118,7 @@ export default function ReadingScreen() {
   }, [showFontPanel]);
 
   const handleFinished = async () => {
-    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+    try { await impactMedium(); } catch {}
     const timeTaken = stop();
     endSession();
     await clearAutoSave();
@@ -149,7 +149,7 @@ export default function ReadingScreen() {
   };
 
   const handleTogglePause = async () => {
-    try { await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+    try { await impactLight(); } catch {}
     toggle();
   };
 
@@ -172,13 +172,13 @@ export default function ReadingScreen() {
     setScrollProgress(clamped);
     if (clamped >= 0.95 && !reachedEnd) {
       setReachedEnd(true);
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      try { notifySuccess(); } catch {}
     }
   };
 
   const cycleFontSize = () => {
     setFontSizeIdx(prev => ((prev + 1) % FONT_SIZES.length) as FontSizeIndex);
-    Haptics.selectionAsync();
+    selection();
   };
 
   const diffColor = passage.difficultyLevel === 'advanced'
@@ -231,7 +231,7 @@ export default function ReadingScreen() {
             <TouchableOpacity
               key={size}
               style={[styles.fontBtn, fontSizeIdx === i && styles.fontBtnActive]}
-              onPress={() => { setFontSizeIdx(i as FontSizeIndex); Haptics.selectionAsync(); }}
+              onPress={() => { setFontSizeIdx(i as FontSizeIndex); selection(); }}
             >
               <Text style={[styles.fontBtnText, { fontSize: size - 4 }, fontSizeIdx === i && styles.fontBtnTextActive]}>
                 Aa

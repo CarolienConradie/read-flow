@@ -9,7 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Haptics from 'expo-haptics';
+import { selection } from '../utils/haptics';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { useAuthStore, useProgressStore } from '../store';
 import { useGoalStore } from '../store/goalStore';
@@ -142,7 +142,7 @@ export default function ProfileScreen() {
       await setGoal({ reminderEnabled: false });
       await cancelDailyReminder();
     }
-    await Haptics.selectionAsync();
+    await selection();
     setReminderOn(value);
   };
 
@@ -157,7 +157,7 @@ export default function ProfileScreen() {
     const next = Math.max(1, Math.min(5, goal.targetSessions + delta));
     if (next !== goal.targetSessions) {
       await setGoal({ targetSessions: next });
-      await Haptics.selectionAsync();
+      await selection();
     }
   };
 
