@@ -27,9 +27,9 @@ import ReviewSession from './ReviewSession';
 type Nav = BottomTabNavigationProp<MainTabParamList>;
 
 const DIFFICULTY_COLORS: Record<string, string> = {
-  beginner: '#16A34A',
+  beginner: Colors.difficulty.beginner,
   intermediate: Colors.accent,
-  advanced: '#D97706',
+  advanced: Colors.difficulty.intermediate,
 };
 
 function WpmLabel({ wpm }: { wpm: number }) {

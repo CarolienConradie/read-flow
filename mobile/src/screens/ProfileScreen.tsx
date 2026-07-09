@@ -13,7 +13,7 @@ import { selection } from '../utils/haptics';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { useAuthStore, useProgressStore } from '../store';
 import { useGoalStore } from '../store/goalStore';
-import { Card, StatCard, WpmChart } from '../components/common';
+import { Card, StatCard, WpmChart, ProfileSkeleton } from '../components/common';
 import { WPM_BENCHMARKS } from '../constants';
 import {
   requestNotificationPermission,
@@ -109,7 +109,7 @@ const tp = StyleSheet.create({
 
 export default function ProfileScreen() {
   const { user, logout } = useAuthStore();
-  const { stats, sessions, loadProgress } = useProgressStore();
+  const { stats, sessions, isLoading, loadProgress } = useProgressStore();
   const { goal, setGoal, loadGoal, todaySessions } = useGoalStore();
 
   const [reminderOn, setReminderOn] = useState(goal.reminderEnabled);
@@ -163,6 +163,14 @@ export default function ProfileScreen() {
 
   if (showGallery) {
     return <ComponentGallery onClose={() => setShowGallery(false)} />;
+  }
+
+  if (isLoading && sessions.length === 0) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ProfileSkeleton />
+      </SafeAreaView>
+    );
   }
 
   return (

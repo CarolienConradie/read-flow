@@ -21,9 +21,9 @@ type Nav = NativeStackNavigationProp<SessionStackParamList>;
 
 const DIFFICULTIES: { value: DifficultyLevel | 'any'; label: string; color: string }[] = [
   { value: 'any',          label: 'Any',          color: Colors.textSecondary },
-  { value: 'beginner',     label: 'Beginner',     color: '#16A34A' },
+  { value: 'beginner',     label: 'Beginner',     color: Colors.difficulty.beginner },
   { value: 'intermediate', label: 'Intermediate', color: Colors.accent },
-  { value: 'advanced',     label: 'Advanced',     color: '#D97706' },
+  { value: 'advanced',     label: 'Advanced',     color: Colors.difficulty.intermediate },
 ];
 
 const CATEGORIES: { value: PassageCategory | 'any'; label: string; icon: string }[] = [
@@ -35,9 +35,9 @@ const CATEGORIES: { value: PassageCategory | 'any'; label: string; icon: string 
 ];
 
 const DIFF_COLORS: Record<string, string> = {
-  beginner: '#16A34A',
+  beginner: Colors.difficulty.beginner,
   intermediate: Colors.accent,
-  advanced: '#D97706',
+  advanced: Colors.difficulty.intermediate,
 };
 
 const DIFF_LABELS: Record<string, string> = {
@@ -206,7 +206,7 @@ export default function SessionSetupScreen() {
                   <TouchableOpacity
                     key={d.value}
                     style={[styles.pill, active && { backgroundColor: d.color, borderColor: d.color }]}
-                    onPress={() => { try { selection(); } catch {}; setFilters({ difficulty: d.value }); }}
+                    onPress={() => { try { selection(); } catch {} setFilters({ difficulty: d.value }); }}
                     activeOpacity={0.75}
                   >
                     <Text style={[styles.pillText, active && styles.pillTextActive]}>{d.label}</Text>
@@ -224,7 +224,7 @@ export default function SessionSetupScreen() {
                   <TouchableOpacity
                     key={c.value}
                     style={[styles.pill, active && { backgroundColor: Colors.accent, borderColor: Colors.accent }]}
-                    onPress={() => { try { selection(); } catch {}; setFilters({ category: c.value }); }}
+                    onPress={() => { try { selection(); } catch {} setFilters({ category: c.value }); }}
                     activeOpacity={0.75}
                   >
                     <Text style={styles.pillText}>

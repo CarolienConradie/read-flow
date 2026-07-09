@@ -1,6 +1,5 @@
 import { ReadingSession } from '../types';
 import { PerformanceMetrics } from './analytics';
-import { WPM_BENCHMARKS } from '../constants';
 
 export type InsightCategory = 'speed' | 'comprehension' | 'consistency' | 'timing' | 'pattern';
 export type InsightSentiment = 'positive' | 'neutral' | 'warning';

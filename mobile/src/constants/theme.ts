@@ -26,6 +26,14 @@ export const Colors = {
   streak: '#E8A030',
   streakLight: '#FEF3E2',
 
+  google: '#4285F4',
+
+  difficulty: {
+    beginner: '#16A34A',
+    intermediate: '#D97706',
+    advanced: '#DC2626',
+  } as const,
+
   overlay: 'rgba(26, 23, 20, 0.5)',
 };
 

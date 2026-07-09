@@ -1,9 +1,18 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
+import { useAuthStore, usePreferencesStore } from './src/store';
 
 export default function App() {
+  const loadStoredAuth = useAuthStore((s) => s.loadStoredAuth);
+  const hydratePreferences = usePreferencesStore((s) => s.hydrate);
+
+  useEffect(() => {
+    hydratePreferences();
+    loadStoredAuth();
+  }, [hydratePreferences, loadStoredAuth]);
+
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" backgroundColor="transparent" translucent />

@@ -7,7 +7,10 @@ import {
   Animated,
   StatusBar,
   Platform,
+  type NativeSyntheticEvent,
+  type NativeScrollEvent,
 } from 'react-native';
+import { logger } from '../utils/logger';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -149,11 +152,11 @@ export default function ReadingScreen() {
   };
 
   const handleTogglePause = async () => {
-    try { await impactLight(); } catch {}
+    try { await impactLight(); } catch (err) { logger.debug('haptics failed', err); }
     toggle();
   };
 
-  const handleScroll = (e: any) => {
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const maxScroll = contentSize.height - layoutMeasurement.height;
     if (maxScroll <= 0) return;
@@ -172,7 +175,7 @@ export default function ReadingScreen() {
     setScrollProgress(clamped);
     if (clamped >= 0.95 && !reachedEnd) {
       setReachedEnd(true);
-      try { notifySuccess(); } catch {}
+      try { notifySuccess(); } catch (err) { logger.debug('haptics failed', err); }
     }
   };
 
@@ -182,10 +185,10 @@ export default function ReadingScreen() {
   };
 
   const diffColor = passage.difficultyLevel === 'advanced'
-    ? '#D97706'
+    ? Colors.difficulty.intermediate
     : passage.difficultyLevel === 'intermediate'
     ? Colors.accent
-    : '#16A34A';
+    : Colors.difficulty.beginner;
 
   const fontSize = FONT_SIZES[fontSizeIdx];
 

@@ -44,9 +44,10 @@ type FormData = z.infer<typeof schema>;
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
 
+const useGoogleAuthReal = Google?.useAuthRequest ?? (() => [null, null, async () => ({ type: 'dismiss' } as const)] as const);
+
 function useGoogleAuth() {
-  if (!Google) return [null, null, () => {}] as const;
-  return Google.useAuthRequest({
+  return useGoogleAuthReal({
     webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
     iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
   });
@@ -231,7 +232,7 @@ const styles = StyleSheet.create({
   googleIcon: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#4285F4',
+    color: Colors.google,
     letterSpacing: -0.5,
   },
   googleLabel: {

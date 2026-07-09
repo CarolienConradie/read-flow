@@ -9,6 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { useProgressStore } from '../store/progressStore';
+import { AnalyticsSkeleton } from '../components/common';
 import { computeAnalytics } from '../utils/analytics';
 import { generateInsights, Insight } from '../utils/insights';
 import WpmLineChart from '../components/charts/WpmLineChart';
@@ -120,10 +121,21 @@ function EmptyState() {
 // ── Main screen ───────────────────────────────────────────────────────────────
 
 export default function AnalyticsScreen() {
-  const { sessions } = useProgressStore();
+  const { sessions, isLoading } = useProgressStore();
 
   const metrics = useMemo(() => computeAnalytics(sessions), [sessions]);
   const insights = useMemo(() => generateInsights(sessions, metrics), [sessions, metrics]);
+
+  if (isLoading && sessions.length === 0) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View style={styles.topBar}>
+          <Text style={styles.screenTitle}>Analytics</Text>
+        </View>
+        <AnalyticsSkeleton />
+      </SafeAreaView>
+    );
+  }
 
   if (sessions.length === 0) {
     return (
