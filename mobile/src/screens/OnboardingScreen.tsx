@@ -14,6 +14,7 @@ import { impactLight } from '../utils/haptics';
 import { RootStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { Button } from '../components/common';
+import { usePreferencesStore } from '../store';
 
 const useNativeDriver = Platform.OS !== 'web';
 
@@ -57,12 +58,21 @@ const SLIDES = [
 
 export default function OnboardingScreen() {
   const navigation = useNavigation<Nav>();
+  const completeOnboarding = usePreferencesStore((s) => s.completeOnboarding);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  const goToAuth = async () => {
+    await completeOnboarding();
+    navigation.navigate('Auth');
+  };
 
   // Per-slide animation refs
   const fadeAnim  = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
-  const dotWidths = SLIDES.map((_, i) => useRef(new Animated.Value(i === 0 ? 24 : 6)).current);
+  const dotWidthsRef = useRef<Animated.Value[]>(
+    SLIDES.map((_, i) => new Animated.Value(i === 0 ? 24 : 6))
+  );
+  const dotWidths = dotWidthsRef.current;
 
   const animateIn = () => {
     fadeAnim.setValue(0);
@@ -100,7 +110,7 @@ export default function OnboardingScreen() {
     if (activeIndex < SLIDES.length - 1) {
       goTo(activeIndex + 1);
     } else {
-      navigation.navigate('Auth');
+      goToAuth();
     }
   };
 

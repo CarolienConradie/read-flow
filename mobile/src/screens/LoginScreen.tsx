@@ -39,9 +39,12 @@ type FormData = z.infer<typeof schema>;
 
 type Nav = NativeStackNavigationProp<AuthStackParamList>;
 
+// Stable hook shape: always call the same underlying hook (or a no-op stub) so
+// React's hook order is deterministic across renders regardless of platform.
+const useGoogleAuthReal = Google?.useAuthRequest ?? (() => [null, null, async () => ({ type: 'dismiss' } as const)] as const);
+
 function useGoogleAuth() {
-  if (!Google) return [null, null, () => {}] as const;
-  return Google.useAuthRequest({
+  return useGoogleAuthReal({
     webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
     iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
   });
@@ -49,7 +52,7 @@ function useGoogleAuth() {
 
 export default function LoginScreen() {
   const navigation = useNavigation<Nav>();
-  const { login, loginWithGoogleCredential, isSubmitting, error, clearError } = useAuthStore();
+  const { login, loginWithGoogleCredential, loginAsDemo, isSubmitting, error, clearError } = useAuthStore();
 
   const {
     control,
@@ -161,6 +164,18 @@ export default function LoginScreen() {
                 <Text style={styles.link}>Create one</Text>
               </TouchableOpacity>
             </View>
+
+            <TouchableOpacity
+              onPress={loginAsDemo}
+              disabled={isSubmitting}
+              activeOpacity={0.7}
+              style={styles.demoBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Try the demo"
+            >
+              <Text style={styles.demoText}>Try the demo →</Text>
+              <Text style={styles.demoHint}>No sign-up. Explore with sample data.</Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -235,7 +250,7 @@ const styles = StyleSheet.create({
   googleIcon: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#4285F4',
+    color: Colors.google,
     letterSpacing: -0.5,
   },
   googleLabel: {
@@ -253,5 +268,20 @@ const styles = StyleSheet.create({
     fontSize: Typography.fontSizes.base,
     color: Colors.accent,
     fontWeight: Typography.fontWeights.semibold,
+  },
+  demoBtn: {
+    marginTop: Spacing.md,
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+    gap: 2,
+  },
+  demoText: {
+    fontSize: Typography.fontSizes.base,
+    fontWeight: Typography.fontWeights.semibold,
+    color: Colors.accent,
+  },
+  demoHint: {
+    fontSize: Typography.fontSizes.xs,
+    color: Colors.textTertiary,
   },
 });

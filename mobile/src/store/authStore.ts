@@ -8,28 +8,49 @@ import {
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithCredential,
+  type User as FirebaseUser,
 } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { logger } from '../utils/logger';
 import { auth } from '../config/firebase';
 import { AuthState, User } from '../types';
+import { DEMO_EMAIL, DEMO_USER_ID, buildDemoSessions } from '../utils/demoSeed';
+
+const DEMO_SESSION_KEY = '@readflow_demo_session';
 
 interface AuthStore extends AuthState {
   isSubmitting: boolean;
+  isDemo: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
   loginWithGoogleCredential: (idToken: string) => Promise<void>;
+  loginAsDemo: () => Promise<void>;
   logout: () => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   loadStoredAuth: () => Promise<void>;
   clearError: () => void;
 }
 
-function mapFirebaseUser(firebaseUser: any): User {
+function mapFirebaseUser(firebaseUser: Pick<FirebaseUser, 'uid' | 'email' | 'displayName' | 'metadata'>): User {
   return {
     id: firebaseUser.uid,
     email: firebaseUser.email ?? '',
     name: firebaseUser.displayName ?? firebaseUser.email?.split('@')[0] ?? 'Reader',
     createdAt: firebaseUser.metadata?.creationTime ?? new Date().toISOString(),
   };
+}
+
+function isFirebaseError(err: unknown): err is { code: string; message?: string } {
+  return typeof err === 'object' && err !== null && 'code' in err;
+}
+
+function toFriendly(err: unknown, scope: string): string {
+  if (isFirebaseError(err)) {
+    logger.warn(`[auth:${scope}]`, err.code, err.message);
+    return friendlyError(err.code ?? '', err.message);
+  }
+  logger.error(`[auth:${scope}]`, err);
+  return 'Something went wrong. Please try again.';
 }
 
 function friendlyError(code: string, message?: string): string {
@@ -56,12 +77,30 @@ function friendlyError(code: string, message?: string): string {
   }
 }
 
+const DEMO_USER: User = {
+  id: DEMO_USER_ID,
+  email: DEMO_EMAIL,
+  name: 'Demo Reader',
+  createdAt: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString(),
+};
+
+async function seedDemoData() {
+  // Seed progressStore's AsyncStorage cache so the demo user immediately has
+  // realistic session history to render on Home / Analytics.
+  const sessions = buildDemoSessions();
+  try {
+    await AsyncStorage.setItem(`@readflow_sessions_${DEMO_USER_ID}`, JSON.stringify(sessions));
+  } catch (err) {
+    logger.warn('[auth:demo] seed write failed', err);
+  }
+}
+
 export const useAuthStore = create<AuthStore>((set) => ({
   user: null,
-  token: null,
   isAuthenticated: false,
   isLoading: true,
   isSubmitting: false,
+  isDemo: false,
   error: null,
 
   login: async (email, password) => {
@@ -69,10 +108,9 @@ export const useAuthStore = create<AuthStore>((set) => ({
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const user = mapFirebaseUser(cred.user);
-      const token = await cred.user.getIdToken();
-      set({ user, token, isAuthenticated: true, isSubmitting: false });
-    } catch (err: any) {
-      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
+      set({ user, isAuthenticated: true, isSubmitting: false });
+    } catch (err) {
+      set({ error: toFriendly(err, 'auth'), isSubmitting: false });
     }
   },
 
@@ -82,10 +120,9 @@ export const useAuthStore = create<AuthStore>((set) => ({
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: name.trim() });
       const user = mapFirebaseUser({ ...cred.user, displayName: name.trim() });
-      const token = await cred.user.getIdToken();
-      set({ user, token, isAuthenticated: true, isSubmitting: false });
-    } catch (err: any) {
-      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
+      set({ user, isAuthenticated: true, isSubmitting: false });
+    } catch (err) {
+      set({ error: toFriendly(err, 'auth'), isSubmitting: false });
     }
   },
 
@@ -95,19 +132,35 @@ export const useAuthStore = create<AuthStore>((set) => ({
       const googleCredential = GoogleAuthProvider.credential(idToken);
       const cred = await signInWithCredential(auth, googleCredential);
       const user = mapFirebaseUser(cred.user);
-      const token = await cred.user.getIdToken();
-      set({ user, token, isAuthenticated: true, isSubmitting: false });
-    } catch (err: any) {
-      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
+      set({ user, isAuthenticated: true, isSubmitting: false });
+    } catch (err) {
+      set({ error: toFriendly(err, 'auth'), isSubmitting: false });
+    }
+  },
+
+  loginAsDemo: async () => {
+    set({ isSubmitting: true, error: null });
+    try {
+      await seedDemoData();
+      await AsyncStorage.setItem(DEMO_SESSION_KEY, '1');
+      set({ user: DEMO_USER, isAuthenticated: true, isDemo: true, isSubmitting: false });
+    } catch (err) {
+      logger.error('[auth:demo] failed', err);
+      set({ error: 'Could not start demo. Please try again.', isSubmitting: false });
     }
   },
 
   logout: async () => {
     set({ isSubmitting: true });
     try {
-      await signOut(auth);
+      const wasDemo = useAuthStore.getState().isDemo;
+      if (wasDemo) {
+        await AsyncStorage.removeItem(DEMO_SESSION_KEY);
+      } else {
+        await signOut(auth);
+      }
     } finally {
-      set({ user: null, token: null, isAuthenticated: false, isSubmitting: false });
+      set({ user: null, isAuthenticated: false, isDemo: false, isSubmitting: false });
     }
   },
 
@@ -116,20 +169,31 @@ export const useAuthStore = create<AuthStore>((set) => ({
     try {
       await sendPasswordResetEmail(auth, email);
       set({ isSubmitting: false });
-    } catch (err: any) {
-      set({ error: friendlyError(err.code ?? '', err.message), isSubmitting: false });
+    } catch (err) {
+      set({ error: toFriendly(err, 'auth'), isSubmitting: false });
     }
   },
 
   // Called once on app start — onAuthStateChanged handles the rest
-  loadStoredAuth: () => {
+  loadStoredAuth: async () => {
+    // Restore demo session if the user last used the demo path.
+    try {
+      const isDemo = await AsyncStorage.getItem(DEMO_SESSION_KEY);
+      if (isDemo === '1') {
+        await seedDemoData();
+        set({ user: DEMO_USER, isAuthenticated: true, isDemo: true, isLoading: false });
+        return;
+      }
+    } catch (err) {
+      logger.warn('[auth] demo restore check failed', err);
+    }
+
     return new Promise<void>((resolve) => {
-      const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
         unsubscribe(); // only need the first emission
         if (firebaseUser) {
           const user = mapFirebaseUser(firebaseUser);
-          const token = await firebaseUser.getIdToken();
-          set({ user, token, isAuthenticated: true, isLoading: false });
+          set({ user, isAuthenticated: true, isLoading: false });
         } else {
           set({ isLoading: false });
         }

@@ -2,11 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Typography } from '../constants/theme';
-import { useAuthStore } from '../store';
 
 export default function SplashScreen() {
-  const loadStoredAuth = useAuthStore((s) => s.loadStoredAuth);
-
   const logoScale   = useRef(new Animated.Value(0.7)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
   const textOpacity = useRef(new Animated.Value(0)).current;
@@ -24,9 +21,7 @@ export default function SplashScreen() {
       // Tagline fades in
       Animated.timing(tagOpacity,  { toValue: 1, duration: 280, delay: 40, useNativeDriver: true }),
     ]).start();
-
-    loadStoredAuth();
-  }, []);
+  }, [logoScale, logoOpacity, textOpacity, tagOpacity]);
 
   return (
     <SafeAreaView style={styles.container}>

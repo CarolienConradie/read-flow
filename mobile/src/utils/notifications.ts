@@ -21,14 +21,27 @@ export interface ReminderConfig {
 
 // Lazily resolve the optional native module exactly once, configuring the
 // foreground handler + Android channel on first successful load.
-let cached: any | undefined;
+// Loose shape for the parts of expo-notifications we use — the real module is
+// optional and may not be installed, so we intentionally don't import its types.
+interface NotificationsModule {
+  setNotificationHandler: (handler: unknown) => void;
+  getPermissionsAsync: () => Promise<{ granted: boolean; canAskAgain?: boolean }>;
+  requestPermissionsAsync: () => Promise<{ granted: boolean }>;
+  setNotificationChannelAsync: (id: string, opts: Record<string, unknown>) => Promise<void>;
+  cancelAllScheduledNotificationsAsync: () => Promise<void>;
+  scheduleNotificationAsync: (opts: Record<string, unknown>) => Promise<string>;
+  AndroidImportance?: { DEFAULT?: number };
+  SchedulableTriggerInputTypes: { DAILY: string };
+}
+
+let cached: NotificationsModule | null | undefined;
 let handlerConfigured = false;
 
-async function getNotifications(): Promise<any | null> {
+async function getNotifications(): Promise<NotificationsModule | null> {
   if (cached !== undefined) return cached;
   try {
-    // @ts-ignore — optional dependency; may not be installed yet
-    const mod = await import('expo-notifications');
+    // @ts-expect-error — optional dependency; may not be installed yet
+    const mod: NotificationsModule = await import('expo-notifications');
     if (!handlerConfigured) {
       mod.setNotificationHandler({
         handleNotification: async () => ({

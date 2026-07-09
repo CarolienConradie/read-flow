@@ -14,6 +14,8 @@ import {
 import { db } from '../config/firebase';
 import { ProgressState, ReadingSession, SessionResult, UserStats } from '../types';
 import { calculateEffectiveWpm, countsForSpeed } from '../utils/scoring';
+import { logger } from '../utils/logger';
+import { DEMO_USER_ID } from '../utils/demoSeed';
 
 // Strategy: write to Firestore (source of truth) + mirror to AsyncStorage (offline cache).
 // On load: try Firestore first, fall back to AsyncStorage if offline.
@@ -101,7 +103,11 @@ function computeStats(sessions: ReadingSession[]): UserStats {
   };
 }
 
-function firestoreToSession(id: string, data: any): ReadingSession {
+type FirestoreSessionDoc = Omit<ReadingSession, 'id' | 'createdAt'> & {
+  createdAt: Timestamp | string;
+};
+
+function firestoreToSession(id: string, data: FirestoreSessionDoc): ReadingSession {
   return {
     id,
     userId:             data.userId,
@@ -156,7 +162,12 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
     // Persist to AsyncStorage cache (non-critical — optimistic update already applied)
     try {
       await AsyncStorage.setItem(`${CACHE_KEY}_${userId}`, JSON.stringify(updated));
-    } catch { /* silently ignore — data is live in memory */ }
+    } catch (err) {
+      logger.warn('[progress] AsyncStorage cache write failed', err);
+    }
+
+    // Demo user is fully local — skip Firestore.
+    if (userId === DEMO_USER_ID) return;
 
     // Write to Firestore (non-blocking — failure doesn't break the session)
     try {
@@ -175,8 +186,8 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
         timeToFirstScrollMs: result.timeToFirstScrollMs,
         createdAt:          Timestamp.fromDate(new Date(now)),
       });
-    } catch {
-      // Silently queue for next load — data is safe in AsyncStorage
+    } catch (err) {
+      logger.warn('[progress] Firestore session write failed (queued locally)', err);
     }
   },
 
@@ -193,6 +204,9 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       set({ isLoading: false }); // New user — show empty state right away
     }
 
+    // Demo user is fully local — skip Firestore.
+    if (userId === DEMO_USER_ID) return;
+
     // 2. Background Firestore sync — updates UI if fresher data exists,
     //    but never blocks the screen from showing.
     try {
@@ -204,12 +218,12 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       );
       const snap = await getDocs(q);
       if (!snap.empty) {
-        const sessions = snap.docs.map(d => firestoreToSession(d.id, d.data()));
+        const sessions = snap.docs.map(d => firestoreToSession(d.id, d.data() as FirestoreSessionDoc));
         await AsyncStorage.setItem(`${CACHE_KEY}_${userId}`, JSON.stringify(sessions));
         set({ sessions, stats: computeStats(sessions) });
       }
-    } catch {
-      // Firestore unavailable — cached data already displayed, continue offline
+    } catch (err) {
+      logger.warn('[progress] Firestore sync failed — showing cached data', err);
     }
   },
 
