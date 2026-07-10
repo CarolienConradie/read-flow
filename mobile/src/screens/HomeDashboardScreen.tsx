@@ -83,7 +83,7 @@ export default function HomeDashboardScreen() {
       if (user?.id) await loadReviews(user.id);
     };
     init();
-  }, [user?.id]);
+  }, [user?.id, loadProgress, loadGoal, loadReviews]);
 
   // Re-load goal counts each time the Home tab gains focus so the ring
   // always reflects sessions completed in the current day (including any
@@ -92,7 +92,7 @@ export default function HomeDashboardScreen() {
     React.useCallback(() => {
       loadGoal();
       if (user?.id) loadReviews(user.id);
-    }, [user?.id])
+    }, [user?.id, loadGoal, loadReviews])
   );
 
   useEffect(() => {
@@ -102,7 +102,7 @@ export default function HomeDashboardScreen() {
         Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 9, useNativeDriver: true }),
       ]).start();
     }
-  }, [isLoading]);
+  }, [isLoading, fadeAnim, slideAnim]);
 
   const metrics        = useMemo(() => computeAnalytics(sessions), [sessions]);
   const message        = useMemo(() => getMotivationalMessage({
@@ -111,7 +111,7 @@ export default function HomeDashboardScreen() {
     todaySessions,
     goalCompleted: todayCompleted,
     isFirstEver: stats.totalSessions === 0,
-  }), [stats, metrics, todaySessions, todayCompleted]);
+  }), [stats, metrics, todaySessions, todayCompleted, sessions.length]);
   const recommendation = useMemo(() => recommendDifficulty(sessions), [sessions]);
   const milestoneMsg   = useMemo(() => getStreakMilestoneMessage(stats.streak), [stats.streak]);
 

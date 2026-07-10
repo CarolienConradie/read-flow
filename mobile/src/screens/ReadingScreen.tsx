@@ -11,7 +11,7 @@ import {
   type NativeScrollEvent,
 } from 'react-native';
 import { logger } from '../utils/logger';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { impactLight, impactMedium, selection, notifySuccess } from '../utils/haptics';
@@ -38,7 +38,7 @@ export default function ReadingScreen() {
   const insets = useSafeAreaInsets();
 
   const { startSession, endSession, pauseSession, resumeSession, autoSave, clearAutoSave, questionsByPassage } = useSessionStore();
-  const { elapsed, isPaused, isRunning, start, toggle, stop } = useTimer();
+  const { elapsed, isPaused, start, toggle, stop } = useTimer();
 
   const [scrollProgress, setScrollProgress]   = useState(0);
   const [showControls, setShowControls]         = useState(true);
@@ -68,6 +68,8 @@ export default function ReadingScreen() {
     return () => {
       if (hideTimer.current) clearTimeout(hideTimer.current);
     };
+    // Mount-only: start the timer and session exactly once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Auto-hide controls
@@ -80,15 +82,19 @@ export default function ReadingScreen() {
         setShowFontPanel(false);
       }
     }, 4000);
-  }, [isPaused]);
+  }, [isPaused, controlsOpacity]);
 
-  useEffect(() => { scheduleHideControls(); }, []);
+  useEffect(() => {
+    scheduleHideControls();
+    // Mount-only kickoff — timeout is cleared by pause / user interaction.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const showControlsNow = useCallback(() => {
     Animated.timing(controlsOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
     setShowControls(true);
     scheduleHideControls();
-  }, [scheduleHideControls]);
+  }, [scheduleHideControls, controlsOpacity]);
 
   // Auto-save
   useEffect(() => {
@@ -96,6 +102,9 @@ export default function ReadingScreen() {
       lastAutoSave.current = elapsed;
       autoSave(elapsed, scrollProgress);
     }
+    // Only the timer tick drives this — reading scrollProgress via closure is
+    // intentional so a mid-interval scroll doesn't retrigger the save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsed]);
 
   // Sync pause
@@ -109,6 +118,9 @@ export default function ReadingScreen() {
       resumeSession();
       scheduleHideControls();
     }
+    // pauseSession/resumeSession/scheduleHideControls are stable refs;
+    // effect intentionally runs only when isPaused flips.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPaused]);
 
   // Font panel animation
@@ -118,7 +130,7 @@ export default function ReadingScreen() {
       duration: 200,
       useNativeDriver: true,
     }).start();
-  }, [showFontPanel]);
+  }, [showFontPanel, fontPanelOpacity]);
 
   const handleFinished = async () => {
     try { await impactMedium(); } catch {}
@@ -177,11 +189,6 @@ export default function ReadingScreen() {
       setReachedEnd(true);
       try { notifySuccess(); } catch (err) { logger.debug('haptics failed', err); }
     }
-  };
-
-  const cycleFontSize = () => {
-    setFontSizeIdx(prev => ((prev + 1) % FONT_SIZES.length) as FontSizeIndex);
-    selection();
   };
 
   const diffColor = passage.difficultyLevel === 'advanced'

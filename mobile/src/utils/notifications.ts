@@ -1,5 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { z } from 'zod';
+import { logger } from './logger';
+
+const reminderSchema = z.object({
+  hour: z.number().int().min(0).max(23),
+  minute: z.number().int().min(0).max(59),
+  enabled: z.boolean(),
+});
 
 // Daily reading reminders via local notifications.
 //
@@ -138,7 +146,16 @@ export async function cancelDailyReminder(): Promise<void> {
 
 export async function getScheduledReminder(): Promise<ReminderConfig | null> {
   const stored = await AsyncStorage.getItem(SCHED_KEY);
-  return stored ? JSON.parse(stored) : null;
+  if (!stored) return null;
+  try {
+    const parsed = reminderSchema.safeParse(JSON.parse(stored));
+    if (parsed.success) return parsed.data;
+    logger.warn('[notifications] reminder schema mismatch — clearing', parsed.error.issues);
+  } catch (err) {
+    logger.warn('[notifications] reminder JSON invalid — clearing', err);
+  }
+  await AsyncStorage.removeItem(SCHED_KEY);
+  return null;
 }
 
 const REMINDER_BODIES = [

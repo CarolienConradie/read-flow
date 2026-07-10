@@ -32,7 +32,7 @@ export default function DailyGoalRing({
       duration: 900,
       useNativeDriver: false,
     }).start();
-  }, [progress]);
+  }, [progress, animProgress]);
 
   const strokeDashoffset = animProgress.interpolate({
     inputRange: [0, 1],

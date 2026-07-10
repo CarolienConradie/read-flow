@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Question, ReviewItem } from '../types';
 import { todayStr, addDaysStr, isDue, withinLastDays } from '../utils/dates';
+import { logger } from '../utils/logger';
 
 // Spaced-repetition retention layer (free, client-side, offline).
 // After a passage is read, its comprehension questions become review cards that
@@ -59,8 +60,21 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         AsyncStorage.getItem(keyFor(userId)),
         AsyncStorage.getItem(weeklyKeyFor(userId)),
       ]);
-      set({ items: raw ? JSON.parse(raw) : {}, lastWeeklyReviewAt: weekly ?? null, loaded: true });
-    } catch {
+      let items: Record<string, ReviewItem> = {};
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            items = parsed as Record<string, ReviewItem>;
+          }
+        } catch (err) {
+          logger.warn('[reviews] corrupt cache — clearing', err);
+          await AsyncStorage.removeItem(keyFor(userId));
+        }
+      }
+      set({ items, lastWeeklyReviewAt: weekly ?? null, loaded: true });
+    } catch (err) {
+      logger.warn('[reviews] load failed', err);
       set({ items: {}, lastWeeklyReviewAt: null, loaded: true });
     }
   },

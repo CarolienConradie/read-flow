@@ -30,7 +30,7 @@ export default function ProgressBar({
     } else {
       animValue.setValue(Math.min(Math.max(progress, 0), 1));
     }
-  }, [progress, animated]);
+  }, [progress, animated, animValue]);
 
   const width = animValue.interpolate({
     inputRange: [0, 1],

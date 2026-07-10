@@ -70,7 +70,7 @@ export default function SessionSetupScreen() {
   // content is already showing, so this never blocks the screen).
   useEffect(() => {
     loadPassages();
-  }, []);
+  }, [loadPassages]);
 
   // Feed recently-read passages into selection; if the current passage was read
   // recently, advance to a fresh one so you don't immediately re-read it.
@@ -89,6 +89,9 @@ export default function SessionSetupScreen() {
       const stillAvailable = available.find(p => p.id === currentPassage?.id);
       if (!stillAvailable) loadPassage(available[0].id);
     }
+    // currentPassage/getFilteredPassages/loadPassage are stable zustand refs;
+    // we intentionally re-run only when filter fields change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters.difficulty, filters.category]);
 
   const handleShuffle = () => {

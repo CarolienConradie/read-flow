@@ -38,7 +38,7 @@ function GradeCircle({ grade, color }: { grade: string; color: string }) {
       Animated.spring(scaleAnim, { toValue: 1, tension: 50, friction: 6, useNativeDriver: true }),
       Animated.timing(opacityAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
     ]).start();
-  }, []);
+  }, [scaleAnim, opacityAnim]);
 
   return (
     <Animated.View style={[
@@ -118,6 +118,9 @@ export default function ResultsScreen() {
       Animated.timing(fadeAnim,  { toValue: 1, duration: 500, useNativeDriver: true }),
       Animated.spring(slideAnim, { toValue: 0, tension: 50, friction: 8, useNativeDriver: true }),
     ]).start();
+    // Mount-only: submit the session exactly once. Adding deps would risk
+    // re-submitting on rerender. Refs read via closure are all captured at mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const goAgain = async () => {

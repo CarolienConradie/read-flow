@@ -70,7 +70,7 @@ export default function SignupScreen() {
       const idToken = response.params?.id_token;
       if (idToken) loginWithGoogleCredential(idToken);
     }
-  }, [response]);
+  }, [response, loginWithGoogleCredential]);
 
   const onSubmit = async (data: FormData) => {
     clearError();

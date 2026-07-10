@@ -2,7 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, Text, StyleSheet } from 'react-native';
 import { MainTabParamList } from '../types';
-import { Colors, Typography, Spacing } from '../constants/theme';
+import { Colors, Typography } from '../constants/theme';
 import HomeDashboardScreen from '../screens/HomeDashboardScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import SessionNavigator from './SessionNavigator';
