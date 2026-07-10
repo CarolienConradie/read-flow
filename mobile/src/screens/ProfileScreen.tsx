@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, lazy, Suspense } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { selection } from '../utils/haptics';
-import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
+import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useAuthStore, useProgressStore } from '../store';
 import { useGoalStore } from '../store/goalStore';
 import { Card, StatCard, WpmChart, ProfileSkeleton } from '../components/common';
@@ -21,7 +21,11 @@ import {
   cancelDailyReminder,
   formatReminderTime,
 } from '../utils/notifications';
-import ComponentGallery from './ComponentGallery';
+// ComponentGallery is a dev-only styleguide — lazy-loaded so it doesn't ship
+// in the production bundle when __DEV__ is false.
+const ComponentGallery = __DEV__
+  ? lazy(() => import('./ComponentGallery'))
+  : null;
 
 // ── WPM benchmark bar ─────────────────────────────────────────────────────
 
@@ -38,12 +42,12 @@ function WpmBenchmarkBar({ wpm }: { wpm: number }) {
       <View style={bk.track}>
         <View style={[bk.fill, { width: `${pct * 100}%` }]} />
         {ticks.map(t => (
-          <View key={t.label} style={[bk.tick, { left: `${(t.value / max) * 100}%` as any }]} />
+          <View key={t.label} style={[bk.tick, { left: `${(t.value / max) * 100}%` as `${number}%` }]} />
         ))}
       </View>
       <View style={bk.labels}>
         {ticks.map(t => (
-          <Text key={t.label} style={[bk.tickLabel, { left: `${(t.value / max) * 100}%` as any }]}>
+          <Text key={t.label} style={[bk.tickLabel, { left: `${(t.value / max) * 100}%` as `${number}%` }]}>
             {t.label}
           </Text>
         ))}
@@ -118,7 +122,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (user?.id) loadProgress(user.id);
     loadGoal();
-  }, [user?.id]);
+  }, [user?.id, loadProgress, loadGoal]);
 
   useEffect(() => { setReminderOn(goal.reminderEnabled); }, [goal.reminderEnabled]);
 
@@ -161,8 +165,12 @@ export default function ProfileScreen() {
     }
   };
 
-  if (showGallery) {
-    return <ComponentGallery onClose={() => setShowGallery(false)} />;
+  if (showGallery && ComponentGallery) {
+    return (
+      <Suspense fallback={<View style={styles.container} />}>
+        <ComponentGallery onClose={() => setShowGallery(false)} />
+      </Suspense>
+    );
   }
 
   if (isLoading && sessions.length === 0) {

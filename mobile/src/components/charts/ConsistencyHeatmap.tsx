@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography, Spacing, Radii } from '../../constants/theme';
+import { Colors, Typography, Spacing } from '../../constants/theme';
 import { DailyActivity } from '../../utils/analytics';
 
 interface ConsistencyHeatmapProps {

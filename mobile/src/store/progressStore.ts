@@ -197,11 +197,21 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
     // 1. Load from AsyncStorage — fast (~5ms). Clear loading state immediately
     //    so the UI renders without waiting for the network.
     const cachedRaw = await AsyncStorage.getItem(`${CACHE_KEY}_${userId}`);
+    let hydrated = false;
     if (cachedRaw) {
-      const cached: ReadingSession[] = JSON.parse(cachedRaw);
-      set({ sessions: cached, stats: computeStats(cached), isLoading: false });
-    } else {
-      set({ isLoading: false }); // New user — show empty state right away
+      try {
+        const parsed = JSON.parse(cachedRaw);
+        if (Array.isArray(parsed)) {
+          set({ sessions: parsed as ReadingSession[], stats: computeStats(parsed), isLoading: false });
+          hydrated = true;
+        }
+      } catch (err) {
+        logger.warn('[progress] corrupt cache — clearing', err);
+        await AsyncStorage.removeItem(`${CACHE_KEY}_${userId}`);
+      }
+    }
+    if (!hydrated) {
+      set({ isLoading: false }); // New user (or bad cache) — show empty state
     }
 
     // Demo user is fully local — skip Firestore.

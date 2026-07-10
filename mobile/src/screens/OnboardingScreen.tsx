@@ -95,6 +95,8 @@ export default function OnboardingScreen() {
 
   useEffect(() => {
     animateIn();
+    // Fires only once on mount — animateIn re-runs are triggered explicitly by goTo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const goTo = (index: number) => {

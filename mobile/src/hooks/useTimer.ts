@@ -30,13 +30,13 @@ export function useTimer(): UseTimerReturn {
     }
   };
 
-  const startTick = () => {
+  const startTick = useCallback(() => {
     clearTick();
     intervalRef.current = setInterval(() => {
       elapsedRef.current += 1;
       setElapsed(elapsedRef.current);
     }, 1000);
-  };
+  }, []);
 
   useEffect(() => {
     return () => clearTick();
@@ -48,7 +48,7 @@ export function useTimer(): UseTimerReturn {
     setIsRunning(true);
     setIsPaused(false);
     startTick();
-  }, []);
+  }, [startTick]);
 
   const pause = useCallback(() => {
     if (!isRunning || isPaused) return;
@@ -60,7 +60,7 @@ export function useTimer(): UseTimerReturn {
     if (!isRunning || !isPaused) return;
     setIsPaused(false);
     startTick();
-  }, [isRunning, isPaused]);
+  }, [isRunning, isPaused, startTick]);
 
   const toggle = useCallback(() => {
     if (isPaused) resume();
