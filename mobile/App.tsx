@@ -4,6 +4,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 import { useAuthStore, usePreferencesStore } from './src/store';
+import { initSentry } from './src/config/sentry';
+
+initSentry();
 
 export default function App() {
   const loadStoredAuth = useAuthStore((s) => s.loadStoredAuth);

@@ -1,17 +1,22 @@
-// Lightweight logger. In dev, prints to console. In production, swallows debug/info
-// but keeps warn/error visible so crash reporters (Sentry, Firebase Crashlytics)
-// can pick them up if wired in later.
-
-type Level = 'debug' | 'info' | 'warn' | 'error';
-
 const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
 
-function log(level: Level, ...args: unknown[]) {
+function log(level: 'debug' | 'info' | 'warn' | 'error', ...args: unknown[]) {
   if (level === 'debug' || level === 'info') {
     if (!isDev) return;
   }
   const fn = console[level] ?? console.log;
   fn(...args);
+
+  if (level === 'error' && !isDev) {
+    try {
+      import('../config/sentry').then(({ captureError }) => {
+        const err = args.find((a) => a instanceof Error) ?? new Error(String(args[0]));
+        captureError(err, { args: args.slice(1) });
+      });
+    } catch {
+      // Sentry not available
+    }
+  }
 }
 
 export const logger = {
