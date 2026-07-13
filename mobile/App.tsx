@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import RootNavigator from './src/navigation/RootNavigator';
+import { ThemeProvider } from './src/contexts/ThemeContext';
 import { useAuthStore, usePreferencesStore } from './src/store';
 
 export default function App() {
@@ -15,8 +16,10 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" backgroundColor="transparent" translucent />
-      <RootNavigator />
+      <ThemeProvider>
+        <StatusBar style="dark" backgroundColor="transparent" translucent />
+        <RootNavigator />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

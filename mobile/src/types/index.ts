@@ -158,7 +158,7 @@ export type AuthStackParamList = {
 
 export type SessionStackParamList = {
   SessionSetup: undefined;
-  Reading: { passage: Passage };
+  Reading: { passage: Passage; questions?: Question[] };
   Comprehension: { passage: Passage; questions: Question[]; timeTaken: number; telemetry: ReadingTelemetry };
-  Results: { result: SessionResult; passageTitle: string };
+  Results: { result: SessionResult; passageTitle: string; questions?: Question[]; answers?: Record<string, number> };
 };

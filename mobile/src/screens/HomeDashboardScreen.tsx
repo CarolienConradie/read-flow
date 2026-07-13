@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Animated,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -22,6 +24,7 @@ import { computeAnalytics } from '../utils/analytics';
 import { getMotivationalMessage, getStreakMilestoneMessage, timeGreeting } from '../utils/motivationalMessages';
 import { recommendDifficulty } from '../utils/adaptiveDifficulty';
 import { isDue, withinLastDays, daysElapsedAtLeast } from '../utils/dates';
+import { generateWeeklyReview } from '../services/aiService';
 import ReviewSession from './ReviewSession';
 
 type Nav = BottomTabNavigationProp<MainTabParamList>;
@@ -55,6 +58,9 @@ export default function HomeDashboardScreen() {
   const lastWeeklyReviewAt = useReviewStore((s) => s.lastWeeklyReviewAt);
   const [reviewing, setReviewing] = useState(false);
   const [reviewMode, setReviewMode] = useState<'due' | 'weekly'>('due');
+  const [aiReview, setAiReview] = useState<{ title: string; summary: string; strengths: string[]; recommendations: string[]; tip: string } | null>(null);
+  const [aiReviewLoading, setAiReviewLoading] = useState(false);
+  const [aiReviewDismissed, setAiReviewDismissed] = useState(false);
 
   const dueCount = useMemo(
     () => Object.values(reviewItems).filter((it) => isDue(it.due)).length,
@@ -119,6 +125,18 @@ export default function HomeDashboardScreen() {
     try { await impactMedium(); } catch {}
     navigation.navigate('Session');
   };
+
+  const handleAiReview = useCallback(async () => {
+    setAiReviewLoading(true);
+    try {
+      const review = await generateWeeklyReview();
+      setAiReview(review);
+    } catch {
+      Alert.alert('Weekly review unavailable', 'Could not generate your review right now. Try again later.');
+    } finally {
+      setAiReviewLoading(false);
+    }
+  }, []);
 
   if (reviewing) {
     return <ReviewSession mode={reviewMode} onClose={() => setReviewing(false)} />;
@@ -205,6 +223,64 @@ export default function HomeDashboardScreen() {
             </View>
             <Text style={styles.reviewArrow}>→</Text>
           </TouchableOpacity>
+        )}
+
+        {/* ── AI Weekly Review ── */}
+        {!aiReview && !aiReviewDismissed && stats.totalSessions >= 3 && (
+          <TouchableOpacity
+            style={styles.aiReviewCard}
+            onPress={handleAiReview}
+            disabled={aiReviewLoading}
+            activeOpacity={0.85}
+          >
+            {aiReviewLoading ? (
+              <View style={styles.aiReviewLoading}>
+                <ActivityIndicator size="small" color={Colors.accent} />
+                <Text style={styles.aiReviewLoadingText}>  Generating your weekly review…</Text>
+              </View>
+            ) : (
+              <>
+                <View style={styles.aiReviewHeader}>
+                  <Text style={styles.aiReviewIcon}>📊</Text>
+                  <Text style={styles.aiReviewTitle}>AI Weekly Review</Text>
+                </View>
+                <Text style={styles.aiReviewSub}>
+                  Get a personalised analysis of your week's reading with AI-powered insights.
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {aiReview && (
+          <View style={styles.aiReviewResult}>
+            <View style={styles.aiReviewResultHeader}>
+              <Text style={styles.aiReviewResultTitle}>{aiReview.title}</Text>
+              <TouchableOpacity onPress={() => setAiReviewDismissed(true)}>
+                <Text style={styles.aiReviewDismiss}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.aiReviewResultSummary}>{aiReview.summary}</Text>
+            {aiReview.strengths.length > 0 && (
+              <View style={styles.aiReviewSection}>
+                <Text style={styles.aiReviewSectionTitle}>Strengths</Text>
+                {aiReview.strengths.map((s, i) => (
+                  <Text key={i} style={styles.aiReviewBullet}>✓ {s}</Text>
+                ))}
+              </View>
+            )}
+            {aiReview.recommendations.length > 0 && (
+              <View style={styles.aiReviewSection}>
+                <Text style={styles.aiReviewSectionTitle}>Focus Areas</Text>
+                {aiReview.recommendations.map((r, i) => (
+                  <Text key={i} style={styles.aiReviewBullet}>→ {r}</Text>
+                ))}
+              </View>
+            )}
+            <View style={styles.aiReviewTip}>
+              <Text style={styles.aiReviewTipText}>💡 {aiReview.tip}</Text>
+            </View>
+          </View>
         )}
 
         {/* ── Adaptive recommendation ───────────── */}
@@ -436,4 +512,94 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 40 },
   emptyTitle: { fontSize: Typography.fontSizes.md, fontWeight: Typography.fontWeights.semibold, color: Colors.text },
   emptyBody: { fontSize: Typography.fontSizes.base, color: Colors.textSecondary, textAlign: 'center', maxWidth: 280, lineHeight: Typography.fontSizes.base * 1.6 },
+
+  aiReviewCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.xl,
+    padding: Spacing.lg,
+    borderWidth: 1.5,
+    borderColor: Colors.accent + '40',
+    borderStyle: 'dashed',
+    gap: Spacing.sm,
+  },
+  aiReviewLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.sm,
+  },
+  aiReviewLoadingText: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.textSecondary,
+  },
+  aiReviewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  aiReviewIcon: { fontSize: 20 },
+  aiReviewTitle: {
+    fontSize: Typography.fontSizes.base,
+    fontWeight: Typography.fontWeights.semibold,
+    color: Colors.accentDark,
+  },
+  aiReviewSub: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.textSecondary,
+    lineHeight: Typography.fontSizes.sm * 1.55,
+  },
+  aiReviewResult: {
+    backgroundColor: Colors.accentLight,
+    borderRadius: Radii.xl,
+    padding: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Colors.accent + '40',
+    gap: Spacing.md,
+  },
+  aiReviewResultHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  aiReviewResultTitle: {
+    fontSize: Typography.fontSizes.base,
+    fontWeight: Typography.fontWeights.semibold,
+    color: Colors.accentDark,
+    flex: 1,
+  },
+  aiReviewDismiss: {
+    fontSize: Typography.fontSizes.lg,
+    color: Colors.textTertiary,
+    paddingLeft: Spacing.sm,
+  },
+  aiReviewResultSummary: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.text,
+    lineHeight: Typography.fontSizes.sm * 1.65,
+  },
+  aiReviewSection: { gap: Spacing.xs },
+  aiReviewSectionTitle: {
+    fontSize: Typography.fontSizes.xs,
+    fontWeight: Typography.fontWeights.semibold,
+    color: Colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: Typography.letterSpacing.wider,
+    marginBottom: 2,
+  },
+  aiReviewBullet: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.text,
+    lineHeight: Typography.fontSizes.sm * 1.55,
+    paddingLeft: Spacing.xs,
+  },
+  aiReviewTip: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.md,
+    padding: Spacing.md,
+  },
+  aiReviewTipText: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.text,
+    lineHeight: Typography.fontSizes.sm * 1.6,
+  },
 });

@@ -1,167 +1,233 @@
-# Reading Flow
+# ReadFlow — AI-Powered Reading Trainer
 
-A calm but powerful reading trainer. Improve your reading speed (WPM), comprehension, and retention through timed passages, comprehension quizzes, adaptive difficulty, and progress analytics.
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript)](https://www.typescriptlang.org/)
+[![Expo](https://img.shields.io/badge/Expo-54-000020?logo=expo)](https://expo.dev)
+[![React Native](https://img.shields.io/badge/React_Native-0.81-61DAFB?logo=react)](https://reactnative.dev)
+[![Firebase](https://img.shields.io/badge/Firebase-FFCA28?logo=firebase)](https://firebase.google.com)
+[![Zustand](https://img.shields.io/badge/Zustand-5-4B32C3)](https://github.com/pmndrs/zustand)
+[![CI/CD](https://img.shields.io/badge/CI/CD-GitHub_Actions-2088FF?logo=githubactions)](https://github.com/features/actions)
+[![Tests](https://img.shields.io/badge/tests-144_passing-4A7C59)]()
+
+> **ReadFlow** is a production-grade mobile app that helps you read faster, comprehend more, and retain longer — backed by AI, spaced repetition, and reading science. Built and shipped by a senior React Native engineer.
 
 ---
 
-## Stack
+## Why I Built This
+
+Reading comprehension is declining globally, yet most "speed reading" apps are snake oil — they measure how fast your eyes move without checking if you understood anything. **ReadFlow** is different: it measures both speed AND comprehension, then uses science-backed techniques to improve both.
+
+I built this to prove I can take a product from idea → shipped → scaled, making every architectural decision with offline-first, performance, and real-world usage in mind.
+
+---
+
+## Architecture
+
+```mermaid
+graph TB
+    subgraph "Mobile App (Expo / React Native)"
+        UI[Screens + Components]
+        STORE[Zustand Stores]
+        CACHE[AsyncStorage Cache]
+        AI[AI Service Layer]
+    end
+
+    subgraph "Cloud (Firebase)"
+        AUTH[Firebase Auth]
+        DB[(Firestore)]
+        CF[Cloud Functions]
+        HOST[Firebase Hosting]
+    end
+
+    subgraph "AI Layer"
+        CLAUDE[Claude API<br/>@anthropic-ai/sdk]
+    end
+
+    UI --> STORE
+    STORE --> CACHE
+    STORE --> DB
+    AI --> CF
+    CF --> CLAUDE
+    AUTH --> DB
+    HOST --> WEB[Web PWA]
+
+    style AI fill:#EBF1F8,stroke:#5B7FA6
+    style CF fill:#EBF1F8,stroke:#5B7FA6
+    style CLAUDE fill:#FEF3E2,stroke:#E8A030
+```
+
+### Data Flow
+
+```
+User reads passage → Timer captures WPM → Quiz measures comprehension
+→ Result saved to AsyncStorage + Firestore
+→ Questions enqueued in SM-2 spaced-repetition system
+→ AI weekly review generates personalised insights
+```
+
+---
+
+## What Makes This Senior-Level
+
+### 🏗 Architecture
+- **Offline-first 3-tier caching** — Bundled content → AsyncStorage → Firestore, with graceful degradation at every level
+- **SM-2 spaced repetition** — The same algorithm powering Anki, adapted for reading comprehension review
+- **Precomputed analytics** — Client-side aggregation with Firestore-backed persistence; no expensive queries
+- **AI service layer** — Cloud Functions hold the Anthropic key server-side (never ships in the bundle), with JSON Schema structured output for guaranteed-valid responses
+
+### 🔬 Science-Backed Scoring
+- **Effective WPM** = raw WPM × comprehension (the honest metric that penalises skimming)
+- **Reading telemetry** — scroll regressions, time-to-first-scroll capture reading quality beyond just speed
+- **Session validity classification** — detects skimming vs genuine reading vs struggling
+
+### 🧠 AI Features
+- **AI passage generation** — user-configurable topic + difficulty, Claude-generated content
+- **"Explain this to me"** — tap any quiz question for an AI explanation of the concept
+- **Weekly AI review** — personalised reading summary with strengths, focus areas, and tips
+
+### 📱 Production Polish
+- **EAS Build** — iOS TestFlight + Android internal track configured
+- **Dark mode** — system preference + manual override
+- **Haptic feedback** — comprehensive throughout (selection, navigation, completion)
+- **Daily goal + streak system** — with motivational messages and milestone celebrations
+- **CI/CD** — GitHub Actions with Firebase deploy (hosting + functions + Firestore rules), preview deploys for PRs
+- **ESLint 9 flat config** — TypeScript 5.7 strict mode throughout
+
+---
+
+## Tech Stack
 
 | Layer | Technology |
-|---|---|
-| Framework | Expo SDK 54 (managed workflow) · React Native 0.81.5 |
-| Language | TypeScript |
-| Auth & DB | Firebase Auth + Firestore (cross-device sync) |
-| State | Zustand |
-| Navigation | React Navigation v7 (Stack + Bottom Tabs) |
-| Forms | react-hook-form + zod |
-| Charts | react-native-svg |
-| Offline | AsyncStorage (session cache + goal tracking) |
-| Animations | React Native Animated API |
-| Haptics | expo-haptics |
+|-------|-----------|
+| **Framework** | Expo SDK 54 · React Native 0.81 |
+| **Language** | TypeScript 5.7 (strict) |
+| **State** | Zustand 5 with Redux DevTools |
+| **Auth & DB** | Firebase Auth + Firestore |
+| **Navigation** | React Navigation 7 (Stack + Bottom Tabs) |
+| **AI** | Claude (via Cloud Functions + @anthropic-ai/sdk) |
+| **Offline** | AsyncStorage (3-tier caching) |
+| **Charts** | react-native-svg |
+| **CI/CD** | GitHub Actions + google-github-actions/auth |
+| **Crash Reporting** | Sentry (integrated) |
+| **Testing** | Jest + @testing-library/react-native (144 tests) |
+
+---
+
+## Screens (14 Total)
+
+| Screen | What It Does |
+|--------|-------------|
+| **Splash** | Animated logo, restores Firebase auth session |
+| **Onboarding** | 3-slide carousel (first launch) |
+| **Login / Signup** | Email/password + Google Sign-In |
+| **Forgot Password** | Firebase reset email flow |
+| **Home Dashboard** | Daily goal ring, streak, AI weekly review, stats, recent sessions |
+| **Session Setup** | Difficulty/category filters, AI passage generation |
+| **Reading** | Timed reader with font control, scroll telemetry, pause/resume |
+| **Comprehension** | Multi-choice quiz with AI "Explain this" feature |
+| **Results** | Animated grade circle, WPM/comprehension breakdown, coaching |
+| **Analytics** | WPM trend, comprehension bar chart, consistency heatmap |
+| **Profile** | Dark mode toggle, daily reminder, goal settings, stats |
+| **Review Session** | SM-2 spaced repetition card review |
+
+---
+
+## Scoring System
+
+```
+Effective WPM = WPM × (Comprehension / 100)
+Adjusted Score = WPM percentile × comprehension × difficulty multiplier
+
+Grades: S (90-100), A (80-89), B (65-79), C (50-64), D (35-49), F (<35)
+
+WPM Benchmarks: <150 Building | 150-238 Below Avg | 238-350 Average | 350-500 Fast | 500+ Speed Reader
+```
 
 ---
 
 ## Getting Started
 
-### 1. Clone & install
-
 ```bash
-git clone <your-repo-url>
+# Clone & install
+git clone <repo-url>
 cd readflow-app/mobile
 npm install
-```
 
-### 2. Configure environment
-
-```bash
+# Configure Firebase
 cp .env.example .env
-```
+# Fill in EXPO_PUBLIC_FIREBASE_* values from Firebase Console
 
-Open `.env` and fill in your values:
-
-```env
-# Firebase — find in Firebase Console → Project Settings → Your apps
-EXPO_PUBLIC_FIREBASE_API_KEY=...
-EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-EXPO_PUBLIC_FIREBASE_PROJECT_ID=...
-EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=...
-EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
-EXPO_PUBLIC_FIREBASE_APP_ID=...
-
-# Google Sign-In — Firebase Console → Authentication → Sign-in method → Google → Web SDK configuration
-EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=...
-```
-
-### 3. Firebase setup
-
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com)
-2. Add a **Web app** to get your config values
-3. Enable **Email/Password** and **Google** sign-in under Authentication → Sign-in method
-4. Create a **Firestore Database** and deploy these security rules:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /sessions/{sessionId} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null
-                    && request.auth.uid == request.resource.data.userId;
-    }
-  }
-}
-```
-
-### 4. Run
-
-```bash
+# Run
 npx expo start
 ```
 
-Scan the QR code with **Expo Go** on your phone, or press `i` / `a` for iOS/Android simulator.
+### Deploy Cloud Functions
 
----
-
-## Screens
-
-| Screen | Description |
-|---|---|
-| Splash | Animated logo sequence, restores Firebase auth session |
-| Onboarding | 3-slide animated carousel (first launch only) |
-| Login | Email/password + Google Sign-In, forgot password link |
-| Signup | Email/password + Google Sign-In |
-| Forgot Password | Sends Firebase reset email, success confirmation state |
-| Home Dashboard | Greeting, daily goal ring, streak, motivational CTA, adaptive difficulty recommendation, stats, recent sessions |
-| Session Setup | Difficulty + category filters, adaptive recommendation banner |
-| Reading | Timed full-text reader, adjustable font size (4 levels), scroll progress, auto-save |
-| Comprehension | Multi-choice questions with instant feedback |
-| Results | Animated grade circle, WPM + comprehension breakdown, coaching message, saves to Firestore |
-| Analytics | WPM trend line, comprehension bar chart, consistency heatmap, time-of-day chart, insights |
-| Profile | Daily goal stepper, reminder toggle + time picker, stats summary, logout |
-
----
-
-## Features
-
-- **Adaptive difficulty** — recommends next difficulty level based on last 7 sessions (WPM consistency + comprehension threshold)
-- **Daily goal system** — set a target of 1–5 sessions/day, circular progress ring on the dashboard
-- **Streak tracking** — consecutive days with at least one session
-- **Motivational messages** — context-aware (streak milestones, goal completion, improving trend, comprehension warnings, returning user)
-- **Cross-device sync** — sessions written to Firestore, loaded on login from any device
-- **Offline-first** — AsyncStorage cache means the app works without a connection; Firestore syncs when back online
-- **Font size control** — 4 sizes in the reading screen, persists during session
-- **Haptic feedback** — selection, navigation, and session-completion events
-
----
-
-## Scoring
-
+```bash
+# Requires Firebase Blaze plan for Claude API access
+cd functions
+npm install
+npm run deploy
+firebase functions:secrets:set ANTHROPIC_API_KEY
 ```
-WPM = word_count ÷ (time_taken_seconds ÷ 60)
-Comprehension = (correct_answers ÷ total_questions) × 100
-Adjusted score = composite of WPM percentile × comprehension × difficulty multiplier
-```
-
-| Grade | Adjusted Score |
-|---|---|
-| S | 90–100 |
-| A | 80–89 |
-| B | 65–79 |
-| C | 50–64 |
-| D | 35–49 |
-| F | < 35 |
-
-WPM benchmarks:
-
-| Range | Level |
-|---|---|
-| < 150 | Building speed |
-| 150–238 | Below average |
-| 238–350 | Average reader |
-| 350–500 | Fast reader |
-| 500+ | Speed reader |
 
 ---
 
 ## Project Structure
 
 ```
-mobile/
-├── src/
-│   ├── components/
-│   │   ├── charts/          # WpmLineChart, ComprehensionBarChart, ConsistencyHeatmap
-│   │   └── common/          # Button, Input, DailyGoalRing, SkeletonLoader
-│   ├── config/
-│   │   └── firebase.ts      # Firebase app + auth + Firestore init
-│   ├── constants/
-│   │   └── theme.ts         # Colors, Typography, Spacing, Radii
-│   ├── navigation/          # Root, Auth, Main (tabs), Session navigators
-│   ├── screens/             # All screens
-│   ├── store/               # authStore, sessionStore, progressStore, goalStore
-│   ├── types/               # Shared TypeScript types
-│   └── utils/               # adaptiveDifficulty, motivationalMessages, notifications
-├── .env                     # Secret config — gitignored
-├── .env.example             # Template for contributors
-└── app.json                 # Expo config
+readflow-app/
+├── apps/
+│   └── mobile/              # Expo React Native app
+│       └── src/
+│           ├── components/  # UI components (common + charts)
+│           ├── config/      # Firebase client setup
+│           ├── constants/   # Theme, passages, WPM benchmarks
+│           ├── contexts/    # ThemeContext (dark mode)
+│           ├── navigation/  # Root → Auth/Main/Session navigators
+│           ├── screens/     # 14 screen components
+│           ├── services/    # Passage + AI service layers
+│           ├── store/       # 6 Zustand stores
+│           ├── types/       # Shared TypeScript types
+│           └── utils/       # Scoring, analytics, haptics, etc.
+├── functions/               # Cloud Functions (Node.js 20)
+│   └── src/index.ts         # generatePassage, explainQuestion, etc.
+├── docs/
+│   ├── adr/                 # Architecture Decision Records
+│   │   ├── 0001-zustand-over-redux.md
+│   │   ├── 0002-sm2-spaced-repetition.md
+│   │   ├── 0003-offline-first.md
+│   │   └── 0004-firebase-over-self-hosted.md
+│   └── BACKEND_SETUP.md     # Firebase deployment runbook
+└── firestore.rules          # Security rules
 ```
+
+---
+
+## ADRs (Architecture Decision Records)
+
+Every major architectural decision is documented with context, options considered, rationale, and consequences:
+
+- **[ADR-0001](docs/adr/0001-zustand-over-redux.md)** — Why Zustand over Redux Toolkit
+- **[ADR-0002](docs/adr/0002-sm2-spaced-repetition.md)** — Why SM-2 for spaced repetition
+- **[ADR-0003](docs/adr/0003-offline-first-data-strategy.md)** — Offline-first 3-tier caching strategy
+- **[ADR-0004](docs/adr/0004-firebase-over-self-hosted.md)** — Firebase as backend platform
+
+---
+
+## Tests
+
+**144 tests, 20 test suites** — covering stores, utilities, services, hooks, and components.
+
+```bash
+cd mobile
+npm test              # Run all tests
+npm run test:coverage # Coverage report
+npm run lint          # ESLint 9 flat config
+```
+
+---
+
+## License
+
+MIT

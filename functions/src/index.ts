@@ -1,29 +1,22 @@
 /**
- * ReadFlow Cloud Functions — Phase 3 backend foundation.
+ * ReadFlow Cloud Functions — AI-powered backend for passage generation,
+ * question explanations, and weekly reviews.
  *
- * Why this exists: the Anthropic API key must NEVER ship in the Expo app
- * (EXPO_PUBLIC_* vars are readable in the bundle). These callable functions hold
- * the key server-side and are the place all Claude calls live.
- *
- * `generatePassage` proves the pipeline ("a Cloud Function can call Claude with a
- * server-held key") and is the seed of Phase 4 (AI content generation).
- *
- * Deploy + secrets: see docs/BACKEND_SETUP.md. Requires the Firebase Blaze plan.
+ * The Anthropic API key is held server-side via Secret Manager so it never
+ * ships in the Expo bundle.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import { setGlobalOptions } from "firebase-functions/v2";
+import * as admin from "firebase-admin";
 import Anthropic from "@anthropic-ai/sdk";
+
+admin.initializeApp();
 
 setGlobalOptions({ region: "us-central1", maxInstances: 10 });
 
-// The key is read from Secret Manager at runtime — set it once with:
-//   firebase functions:secrets:set ANTHROPIC_API_KEY
 const anthropicKey = defineSecret("ANTHROPIC_API_KEY");
-
-// Per the Claude API guidance, default to the current frontier model. Switch to
-// "claude-sonnet-4-6" if you want lower cost/latency for high-volume generation.
-const MODEL = "claude-opus-4-8";
+const MODEL = "claude-sonnet-4-6";
 
 type Difficulty = "beginner" | "intermediate" | "advanced";
 
@@ -171,3 +164,176 @@ export const health = onCall({ secrets: [anthropicKey] }, async (request) => {
     authed: Boolean(request.auth),
   };
 });
+
+/**
+ * Explain a comprehension question — given the passage text, the question,
+ * its options, the correct answer, and what the user picked, Claude explains
+ * the concept the question tested and why the correct answer is right.
+ */
+export const explainQuestion = onCall(
+  { secrets: [anthropicKey], timeoutSeconds: 30 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "You must be signed in.");
+    }
+
+    const { passage, question, userAnswer } = request.data ?? {};
+
+    if (!passage?.text || !question?.question || userAnswer === undefined) {
+      throw new HttpsError("invalid-argument", "Missing passage, question, or userAnswer.");
+    }
+
+    const client = new Anthropic({ apiKey: anthropicKey.value() });
+
+    const correctAnswer = question.correctAnswer;
+    const correctText = question.options[correctAnswer];
+    const userChoice = question.options[userAnswer];
+    const isCorrect = userAnswer === correctAnswer;
+
+    const prompt = `You are a reading tutor. A user just answered a comprehension question about the following passage:
+
+PASSAGE:
+${passage.text}
+
+QUESTION:
+${question.question}
+
+OPTIONS:
+${question.options.map((o: string, i: number) => `${i}: ${o}`).join("\n")}
+
+CORRECT ANSWER: ${correctAnswer} — "${correctText}"
+USER'S ANSWER: ${userAnswer} — "${userChoice}"
+USER GOT IT ${isCorrect ? "RIGHT" : "WRONG"}
+
+Explain the concept this question was testing. In plain, encouraging language:
+1. Briefly restate the concept or skill being tested (e.g., "This question tested your ability to infer meaning from context").
+2. Explain why the correct answer is right, grounded in the passage.
+3. If the user got it wrong, gently clarify the misunderstanding.
+Keep it to 3-4 sentences. Be encouraging and specific.`;
+
+    try {
+      const response = await client.messages.create({
+        model: MODEL,
+        max_tokens: 512,
+        messages: [{ role: "user", content: prompt }],
+      });
+
+      const block = response.content.find((b) => b.type === "text");
+      const explanation = block && block.type === "text" ? block.text : "";
+
+      const typeLabels: Record<string, string> = {
+        literal: "recalling a stated fact",
+        inference: "reading between the lines",
+        main_idea: "identifying the central point",
+        vocabulary: "understanding a word in context",
+      };
+
+      return {
+        explanation,
+        concept: typeLabels[question.type] ?? "reading comprehension",
+      };
+    } catch (err) {
+      console.error("explainQuestion failed:", err);
+      throw new HttpsError("internal", "Could not generate explanation.");
+    }
+  },
+);
+
+/**
+ * Generate a weekly reading review — reads the user's sessions from Firestore
+ * and uses Claude to produce a personalised summary with strengths, areas to
+ * watch, and a recommendation for the coming week.
+ */
+export const generateWeeklyReview = onCall(
+  { secrets: [anthropicKey], timeoutSeconds: 30 },
+  async (request) => {
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "You must be signed in.");
+    }
+
+    const uid = request.auth.uid;
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+    const client = new Anthropic({ apiKey: anthropicKey.value() });
+
+    try {
+      const snapshot = await admin
+        .firestore()
+        .collection("sessions")
+        .where("userId", "==", uid)
+        .where("createdAt", ">=", oneWeekAgo.toISOString())
+        .orderBy("createdAt", "desc")
+        .get();
+
+      const sessions = snapshot.docs.map((d) => d.data());
+
+      if (sessions.length === 0) {
+        return {
+          title: "No sessions this week",
+          summary: "You didn't complete any reading sessions this week. Consistency is key — aim for at least one session each day.",
+          strengths: [],
+          recommendations: ["Set a daily reading reminder", "Start with just 5 minutes a day"],
+          tip: "Even one short session builds the habit. Open ReadFlow and read something — anything — right now.",
+        };
+      }
+
+      const sessionSummary = sessions.map((s, i) =>
+        `Session ${i + 1}: WPM=${s.wpm}, Comprehension=${s.comprehensionScore}%, Difficulty=${s.difficultyLevel}, Grade=${s.grade}`
+      ).join("\n");
+
+      const avgWpm = Math.round(sessions.reduce((sum: number, s: any) => sum + s.wpm, 0) / sessions.length);
+      const avgComp = Math.round(sessions.reduce((sum: number, s: any) => sum + s.comprehensionScore, 0) / sessions.length);
+
+      const prompt = `You are reading coach for ReadFlow. A user completed ${sessions.length} reading sessions this week. Here are their results:
+
+${sessionSummary}
+
+Average WPM: ${avgWpm}
+Average Comprehension: ${avgComp}%
+
+Write a short, encouraging weekly review (4-5 sentences max) that:
+1. Summarises their week in a sentence.
+2. Highlights one strength.
+3. Identifies one area to focus on next week.
+4. Gives one specific, actionable tip.
+
+Be warm and specific — reference their actual numbers.`;
+
+      const response = await client.messages.create({
+        model: MODEL,
+        max_tokens: 512,
+        messages: [{ role: "user", content: prompt }],
+      });
+
+      const block = response.content.find((b) => b.type === "text");
+      const summary = block && block.type === "text" ? block.text : "";
+
+      const strengths: string[] = [];
+      const recommendations: string[] = [];
+
+      if (avgComp >= 80) strengths.push("Strong comprehension — you're retaining what you read");
+      else recommendations.push("Focus on comprehension — try reading slightly slower");
+
+      if (avgWpm >= 300) strengths.push("Solid reading speed — you're covering ground efficiently");
+      else recommendations.push("Build your reading speed with consistent daily practice");
+
+      if (sessions.length >= 5) strengths.push("Great consistency — you read on most days this week");
+      else if (sessions.length >= 3) strengths.push("Good consistency — you're building the habit");
+      else recommendations.push("Try to read at least 5 times per week for steady improvement");
+
+      return {
+        title: `Week in Review — ${sessions.length} session${sessions.length > 1 ? "s" : ""}`,
+        summary,
+        strengths,
+        recommendations,
+        tip: avgComp < 80
+          ? "After each session, review the questions you missed. Understanding why helps more than speed."
+          : "Try challenging yourself with one difficulty level up this coming week.",
+      };
+    } catch (err) {
+      console.error("generateWeeklyReview failed:", err);
+      throw new HttpsError("internal", "Could not generate weekly review.");
+    }
+  },
+);
