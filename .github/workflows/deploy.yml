@@ -3,6 +3,12 @@ name: Deploy to Firebase
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   build-and-deploy:
@@ -10,24 +16,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 600s
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: |
+            mobile/package-lock.json
+            functions/package-lock.json
 
-      - name: Install dependencies
+      - name: Install mobile dependencies
         run: npm ci
         working-directory: mobile
 
-      - name: Run tests
+      - name: Install functions dependencies
+        run: npm ci
+        working-directory: functions
+
+      - name: Run mobile tests
         run: npm test
         working-directory: mobile
 
-      - name: Build
+      - name: Build functions
+        run: npm run build
+        working-directory: functions
+
+      - name: Build web
         run: npm run build:web
         working-directory: mobile
 
       - name: Deploy to Firebase
-        run: npx firebase-tools deploy --only hosting --token ${{ secrets.FIREBASE_TOKEN }}
+        if: github.ref == 'refs/heads/main'
+        run: npx firebase-tools deploy --only hosting,functions,firestore:rules --access-token ${{ secrets.FIREBASE_TOKEN }}
+
+      - name: Deploy preview to Firebase
+        if: github.event_name == 'pull_request'
+        run: npx firebase-tools hosting:channel:deploy pr-${{ github.event.number }} --expires 7d --access-token ${{ secrets.FIREBASE_TOKEN }}
