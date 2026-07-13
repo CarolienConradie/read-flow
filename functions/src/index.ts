@@ -1,17 +1,25 @@
 /**
  * ReadFlow Cloud Functions — AI-powered backend for passage generation,
- * question explanations, and weekly reviews.
+ * question explanations, weekly reviews, and precomputed stats.
  *
  * The Anthropic API key is held server-side via Secret Manager so it never
  * ships in the Expo bundle.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { setGlobalOptions } from "firebase-functions/v2";
 import * as admin from "firebase-admin";
+import * as Sentry from "@sentry/node";
 import Anthropic from "@anthropic-ai/sdk";
 
 admin.initializeApp();
+
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  environment: process.env.NODE_ENV ?? "production",
+  tracesSampleRate: 0.1,
+});
 
 setGlobalOptions({ region: "us-central1", maxInstances: 10 });
 
@@ -334,6 +342,99 @@ Be warm and specific — reference their actual numbers.`;
     } catch (err) {
       console.error("generateWeeklyReview failed:", err);
       throw new HttpsError("internal", "Could not generate weekly review.");
+    }
+  },
+);
+
+/**
+ * Precomputed stats rollup — triggered whenever a session document is written.
+ * Maintains a user-level stats document so the client never has to query and
+ * aggregate 1000+ sessions client-side.
+ *
+ * The stats document at `stats/{userId}` contains:
+ *   - averageWpm, averageEffectiveWpm, averageComprehension
+ *   - totalSessions, streak, bestWpm, bestGrade
+ *   - lastSessionDate, updatedAt
+ */
+export const onSessionWritten = onDocumentWritten(
+  { document: "sessions/{sessionId}", region: "us-central1" },
+  async (event) => {
+    const session = event.data?.after?.data();
+    if (!session?.userId) return;
+
+    const uid = session.userId;
+    const db = admin.firestore();
+
+    try {
+      const sessionsSnap = await db
+        .collection("sessions")
+        .where("userId", "==", uid)
+        .orderBy("createdAt", "desc")
+        .get();
+
+      const sessions = sessionsSnap.docs.map((d) => d.data());
+      if (sessions.length === 0) return;
+
+      let totalWpm = 0;
+      let totalEffWpm = 0;
+      let totalComp = 0;
+      let totalScore = 0;
+      let bestWpm = 0;
+      let bestGrade = "—";
+      let lastSessionDate: string | null = null;
+      const dates: string[] = [];
+
+      for (const s of sessions) {
+        const wpm = s.wpm ?? 0;
+        const comp = s.comprehensionScore ?? 0;
+        totalWpm += wpm;
+        totalEffWpm += (s.effectiveWpm ?? (wpm * comp) / 100);
+        totalComp += comp;
+        totalScore += s.adjustedScore ?? 0;
+        if (wpm > bestWpm) bestWpm = wpm;
+        if (s.grade && (bestGrade === "—" || s.grade < bestGrade)) bestGrade = s.grade;
+        if (s.createdAt && (!lastSessionDate || s.createdAt > lastSessionDate)) lastSessionDate = s.createdAt;
+        if (s.createdAt) dates.push(s.createdAt.split("T")[0]);
+      }
+
+      const n = sessions.length;
+      const uniqueDates = [...new Set(dates)].sort().reverse();
+
+      // Streak: count consecutive days ending at today
+      let streak = 0;
+      const today = new Date().toISOString().split("T")[0];
+      let check = today;
+      for (const d of uniqueDates) {
+        if (d === check) {
+          streak++;
+          const prev = new Date(check);
+          prev.setDate(prev.getDate() - 1);
+          check = prev.toISOString().split("T")[0];
+        } else if (d < check) {
+          break;
+        }
+      }
+
+      const gradeOrder = ["S", "A", "B", "C", "D", "F"];
+      const orderedGrades = sessions
+        .filter((s) => s.grade && gradeOrder.includes(s.grade))
+        .sort((a, b) => gradeOrder.indexOf(a.grade) - gradeOrder.indexOf(b.grade));
+
+      await db.collection("stats").doc(uid).set({
+        averageWpm: Math.round(totalWpm / n),
+        averageEffectiveWpm: Math.round(totalEffWpm / n),
+        averageComprehension: Math.round(totalComp / n),
+        averageAdjustedScore: Math.round(totalScore / n),
+        totalSessions: n,
+        streak,
+        lastSessionWpm: sessions[0]?.wpm ?? 0,
+        lastSessionDate,
+        bestWpm,
+        bestGrade: orderedGrades[0]?.grade ?? bestGrade,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+    } catch (err) {
+      console.error("onSessionWritten failed:", err);
     }
   },
 );
