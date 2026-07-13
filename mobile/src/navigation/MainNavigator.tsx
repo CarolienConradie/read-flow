@@ -1,12 +1,21 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, StyleSheet } from 'react-native';
 import { MainTabParamList } from '../types';
 import { Colors, Typography } from '../constants/theme';
-import HomeDashboardScreen from '../screens/HomeDashboardScreen';
-import ProfileScreen from '../screens/ProfileScreen';
-import SessionNavigator from './SessionNavigator';
-import AnalyticsScreen from '../screens/AnalyticsScreen';
+
+const HomeDashboardScreen = lazy(() => import('../screens/HomeDashboardScreen'));
+const ProfileScreen = lazy(() => import('../screens/ProfileScreen'));
+const SessionNavigator = lazy(() => import('./SessionNavigator'));
+const AnalyticsScreen = lazy(() => import('../screens/AnalyticsScreen'));
+
+function LazyLoader() {
+  return (
+    <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator size="small" color={Colors.accent} />
+    </View>
+  );
+}
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -57,32 +66,36 @@ export default function MainNavigator() {
     >
       <Tab.Screen
         name="Home"
-        component={HomeDashboardScreen}
         options={{
           tabBarIcon: ({ focused }) => <TabIcon label="Home" focused={focused} />,
         }}
-      />
+      >
+        {() => <Suspense fallback={<LazyLoader />}><HomeDashboardScreen /></Suspense>}
+      </Tab.Screen>
       <Tab.Screen
         name="Session"
-        component={SessionNavigator}
         options={{
           tabBarIcon: ({ focused }) => <TabIcon label="Session" focused={focused} />,
         }}
-      />
+      >
+        {() => <Suspense fallback={<LazyLoader />}><SessionNavigator /></Suspense>}
+      </Tab.Screen>
       <Tab.Screen
         name="Analytics"
-        component={AnalyticsScreen}
         options={{
           tabBarIcon: ({ focused }) => <TabIcon label="Analytics" focused={focused} />,
         }}
-      />
+      >
+        {() => <Suspense fallback={<LazyLoader />}><AnalyticsScreen /></Suspense>}
+      </Tab.Screen>
       <Tab.Screen
         name="Profile"
-        component={ProfileScreen}
         options={{
           tabBarIcon: ({ focused }) => <TabIcon label="Profile" focused={focused} />,
         }}
-      />
+      >
+        {() => <Suspense fallback={<LazyLoader />}><ProfileScreen /></Suspense>}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }
