@@ -21,6 +21,10 @@ jobs:
         run: npm ci
         working-directory: mobile
 
+      - name: Run tests
+        run: npm test
+        working-directory: mobile
+
       - name: Build
         run: npm run build:web
         working-directory: mobile
