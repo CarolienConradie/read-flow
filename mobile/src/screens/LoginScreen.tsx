@@ -172,6 +172,7 @@ export default function LoginScreen() {
               style={styles.demoBtn}
               accessibilityRole="button"
               accessibilityLabel="Try the demo"
+              testID="demo-button"
             >
               <Text style={styles.demoText}>Try the demo →</Text>
               <Text style={styles.demoHint}>No sign-up. Explore with sample data.</Text>

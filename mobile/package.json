@@ -11,7 +11,11 @@
     "lint": "eslint src",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "detox:build": "npx expo run:ios --configuration Debug",
+    "detox:build:android": "npx expo run:android --variant Debug",
+    "detox:test": "detox test --configuration ios.sim.debug --cleanup",
+    "detox:test:android": "detox test --configuration android.emu.debug --cleanup"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -46,6 +50,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "e2e/"
+    ],
     "transformIgnorePatterns": [
       "node_modules/(?!(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@react-navigation/.*|@react-native-async-storage/.*|react-native-svg|react-native-safe-area-context|react-native-screens|zustand|react-hook-form|@sentry)/"
     ],
@@ -55,6 +62,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",
+    "@config-plugins/detox": "^11.0.0",
     "@eslint/js": "^9.0.0",
     "@testing-library/react-hooks": "^8.0.1",
     "@testing-library/react-native": "^14.0.1",
@@ -62,6 +70,7 @@
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
     "babel-plugin-module-resolver": "^5.0.3",
+    "detox": "^20.51.4",
     "eslint": "^9.21.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^16.0.0",

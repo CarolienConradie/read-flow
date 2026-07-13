@@ -4,6 +4,7 @@ import {
   collection,
   doc,
   setDoc,
+  getDoc,
   getDocs,
   query,
   where,
@@ -13,12 +14,14 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { ProgressState, ReadingSession, SessionResult, UserStats } from '../types';
-import { calculateEffectiveWpm, countsForSpeed } from '../utils/scoring';
+import { calculateEffectiveWpm } from '../utils/scoring';
 import { logger } from '../utils/logger';
 import { DEMO_USER_ID } from '../utils/demoSeed';
 
-// Strategy: write to Firestore (source of truth) + mirror to AsyncStorage (offline cache).
-// On load: try Firestore first, fall back to AsyncStorage if offline.
+// Strategy:
+// - Precomputed stats at `stats/{userId}` (written by Cloud Function onSessionWritten)
+// - Recent sessions cached in AsyncStorage for offline & display
+// - No client-side aggregation of 1000+ sessions
 
 interface ProgressStore extends ProgressState {
   saveSession: (result: SessionResult, passageId: string, userId: string) => Promise<void>;
@@ -27,7 +30,7 @@ interface ProgressStore extends ProgressState {
 }
 
 const CACHE_KEY   = '@readflow_sessions';
-const GRADE_ORDER = ['F', 'D', 'C', 'B', 'A', 'S'];
+const RECENT_LIMIT = 20;
 
 const emptyStats: UserStats = {
   averageWpm: 0,
@@ -41,67 +44,6 @@ const emptyStats: UserStats = {
   bestWpm: 0,
   bestGrade: '—',
 };
-
-/** Returns a local-timezone date string like "2026-05-30" — avoids UTC conversion bugs. */
-function localDateStr(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function computeStats(sessions: ReadingSession[]): UserStats {
-  if (sessions.length === 0) return emptyStats;
-
-  const sorted = [...sessions].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-
-  // Speed metrics only count sessions whose measured wpm we trust (excludes
-  // skims and walk-aways). Comprehension and adjusted score use every session.
-  const speedSessions = sessions.filter(x => countsForSpeed(x.validity));
-  const effOf = (x: ReadingSession) => x.effectiveWpm ?? calculateEffectiveWpm(x.wpm, x.comprehensionScore);
-
-  const totalWpm  = speedSessions.reduce((s, x) => s + x.wpm, 0);
-  const totalEff  = speedSessions.reduce((s, x) => s + effOf(x), 0);
-  const totalComp = sessions.reduce((s, x) => s + x.comprehensionScore, 0);
-  const totalAdj  = sessions.reduce((s, x) => s + (x.adjustedScore ?? 0), 0);
-  const bestWpm   = speedSessions.length ? Math.max(...speedSessions.map(x => x.wpm)) : 0;
-  const bestGrade = sessions.reduce((best, x) => {
-    const g = x.grade ?? 'F';
-    return GRADE_ORDER.indexOf(g) > GRADE_ORDER.indexOf(best) ? g : best;
-  }, 'F');
-
-  // Streak — use local date strings so UTC+N timezones don't shift the day boundary
-  let streak = 0;
-  const cursor = new Date();
-  cursor.setHours(0, 0, 0, 0); // local midnight
-  for (let i = 0; i < 365; i++) {
-    const dayStr = localDateStr(cursor);
-    if (sessions.some(x => localDateStr(new Date(x.createdAt)) === dayStr)) {
-      streak++;
-      cursor.setDate(cursor.getDate() - 1);
-    } else if (i === 0) {
-      // Today has no session yet — check yesterday before breaking
-      cursor.setDate(cursor.getDate() - 1);
-    } else {
-      break;
-    }
-  }
-
-  return {
-    averageWpm: speedSessions.length ? Math.round(totalWpm / speedSessions.length) : 0,
-    averageEffectiveWpm: speedSessions.length ? Math.round(totalEff / speedSessions.length) : 0,
-    averageComprehension: Math.round(totalComp / sessions.length),
-    averageAdjustedScore: Math.round(totalAdj / sessions.length),
-    streak,
-    totalSessions: sessions.length,
-    lastSessionWpm: sorted[0].wpm,
-    lastSessionDate: sorted[0].createdAt,
-    bestWpm,
-    bestGrade,
-  };
-}
 
 type FirestoreSessionDoc = Omit<ReadingSession, 'id' | 'createdAt'> & {
   createdAt: Timestamp | string;
@@ -155,11 +97,34 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
     };
 
     const updated = [newSession, ...get().sessions];
+    const prev = get().stats;
 
-    // Optimistic local update first so UI responds instantly
-    set({ sessions: updated, stats: computeStats(updated) });
+    // Incremental stats update — avoids client-side aggregation of all sessions.
+    // The authoritative stats live in Firestore (stats/{userId}), written by
+    // the onSessionWritten Cloud Function. This is an optimistic approximation.
+    const n = prev.totalSessions;
+    const fresh: UserStats = {
+      ...prev,
+      totalSessions: n + 1,
+      lastSessionWpm: result.wpm,
+      lastSessionDate: now,
+      averageWpm: n > 0 ? Math.round((prev.averageWpm * n + result.wpm) / (n + 1)) : result.wpm,
+      averageEffectiveWpm: n > 0
+        ? Math.round((prev.averageEffectiveWpm * n + result.effectiveWpm) / (n + 1))
+        : result.effectiveWpm,
+      averageComprehension: n > 0
+        ? Math.round((prev.averageComprehension * n + result.comprehensionScore) / (n + 1))
+        : result.comprehensionScore,
+      averageAdjustedScore: n > 0
+        ? Math.round((prev.averageAdjustedScore * n + result.adjustedScore) / (n + 1))
+        : result.adjustedScore,
+      bestWpm: Math.max(prev.bestWpm, result.wpm),
+      bestGrade: prev.bestGrade === '—' ? result.grade : result.grade < prev.bestGrade ? result.grade : prev.bestGrade,
+    };
 
-    // Persist to AsyncStorage cache (non-critical — optimistic update already applied)
+    set({ sessions: updated, stats: fresh });
+
+    // Persist to AsyncStorage cache
     try {
       await AsyncStorage.setItem(`${CACHE_KEY}_${userId}`, JSON.stringify(updated));
     } catch (err) {
@@ -194,15 +159,15 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
   loadProgress: async (userId) => {
     set({ isLoading: true });
 
-    // 1. Load from AsyncStorage — fast (~5ms). Clear loading state immediately
-    //    so the UI renders without waiting for the network.
+    // 1. Load from AsyncStorage cache — fast (~5ms). Clear loading state
+    //    immediately so the UI renders without waiting for the network.
     const cachedRaw = await AsyncStorage.getItem(`${CACHE_KEY}_${userId}`);
     let hydrated = false;
     if (cachedRaw) {
       try {
         const parsed = JSON.parse(cachedRaw);
         if (Array.isArray(parsed)) {
-          set({ sessions: parsed as ReadingSession[], stats: computeStats(parsed), isLoading: false });
+          set({ sessions: parsed as ReadingSession[], isLoading: false });
           hydrated = true;
         }
       } catch (err) {
@@ -211,30 +176,64 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       }
     }
     if (!hydrated) {
-      set({ isLoading: false }); // New user (or bad cache) — show empty state
+      // New user (or bad cache) — show empty state with a loading skeleton
+      // until the server returns data. We keep isLoading = true for the
+      // Firestore fetch below; Dashboard's HomeSkeleton will handle it.
     }
 
     // Demo user is fully local — skip Firestore.
-    if (userId === DEMO_USER_ID) return;
+    if (userId === DEMO_USER_ID) {
+      set({ isLoading: false });
+      return;
+    }
 
-    // 2. Background Firestore sync — updates UI if fresher data exists,
-    //    but never blocks the screen from showing.
+    // 2. Fetch precomputed stats from stats/{userId} (O(1) read, no client aggregation).
+    //    This is the primary performance win: avoids fetching 1000+ sessions.
+    try {
+      const statsDoc = await getDoc(doc(db, 'stats', userId));
+      if (statsDoc.exists()) {
+        const data = statsDoc.data() as UserStats & { updatedAt?: unknown };
+        set({
+          stats: {
+            averageWpm: data.averageWpm ?? 0,
+            averageEffectiveWpm: data.averageEffectiveWpm ?? 0,
+            averageComprehension: data.averageComprehension ?? 0,
+            averageAdjustedScore: data.averageAdjustedScore ?? 0,
+            streak: data.streak ?? 0,
+            totalSessions: data.totalSessions ?? 0,
+            lastSessionWpm: data.lastSessionWpm ?? 0,
+            lastSessionDate: data.lastSessionDate ?? null,
+            bestWpm: data.bestWpm ?? 0,
+            bestGrade: data.bestGrade ?? '—',
+          },
+        });
+      }
+    } catch (err) {
+      logger.warn('[progress] stats fetch failed', err);
+    }
+
+    // 3. Fetch recent sessions (display only — not for aggregation).
+    //    Limited to RECENT_LIMIT items so the dashboard and analytics
+    //    screens have data for lists and charts without the cost of a
+    //    full scan.
     try {
       const q = query(
         collection(db, 'sessions'),
         where('userId', '==', userId),
         orderBy('createdAt', 'desc'),
-        limit(200),
+        limit(RECENT_LIMIT),
       );
       const snap = await getDocs(q);
       if (!snap.empty) {
         const sessions = snap.docs.map(d => firestoreToSession(d.id, d.data() as FirestoreSessionDoc));
         await AsyncStorage.setItem(`${CACHE_KEY}_${userId}`, JSON.stringify(sessions));
-        set({ sessions, stats: computeStats(sessions) });
+        set({ sessions });
       }
     } catch (err) {
       logger.warn('[progress] Firestore sync failed — showing cached data', err);
     }
+
+    set({ isLoading: false });
   },
 
   getStats: () => get().stats,

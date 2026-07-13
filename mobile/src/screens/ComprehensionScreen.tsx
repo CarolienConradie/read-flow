@@ -168,6 +168,7 @@ export default function ComprehensionScreen() {
           onPress={handleSubmit}
           disabled={!allAnswered || submitted}
           activeOpacity={0.85}
+          testID="submit-answers-button"
         >
           <Text style={styles.submitBtnText}>
             {submitted ? 'Calculating…' : 'Submit Answers'}
