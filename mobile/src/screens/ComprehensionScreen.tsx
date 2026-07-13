@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -13,6 +14,7 @@ import { SessionStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { buildSessionResult } from '../utils/scoring';
 import { ProgressBar } from '../components/common';
+import { explainQuestion } from '../services/aiService';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 type Route = RouteProp<SessionStackParamList, 'Comprehension'>;
@@ -24,6 +26,8 @@ export default function ComprehensionScreen() {
 
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [explainingId, setExplainingId] = useState<string | null>(null);
+  const [explanations, setExplanations] = useState<Record<string, { explanation: string; concept: string }>>({});
 
   const answered = Object.keys(answers).length;
   const progress = questions.length > 0 ? answered / questions.length : 0;
@@ -31,6 +35,26 @@ export default function ComprehensionScreen() {
 
   const handleAnswer = (questionId: string, optionIdx: number) => {
     if (!submitted) setAnswers((prev) => ({ ...prev, [questionId]: optionIdx }));
+  };
+
+  const handleExplain = async (q: typeof questions[0]) => {
+    if (explanations[q.id]) return;
+    setExplainingId(q.id);
+    try {
+      const result = await explainQuestion(
+        { title: passage.title, text: passage.text },
+        { question: q.question, options: q.options, correctAnswer: q.correctAnswer },
+        answers[q.id]
+      );
+      setExplanations((prev) => ({ ...prev, [q.id]: result }));
+    } catch {
+      setExplanations((prev) => ({
+        ...prev,
+        [q.id]: { explanation: 'Could not load explanation. Please try again.', concept: 'reading comprehension' },
+      }));
+    } finally {
+      setExplainingId(null);
+    }
   };
 
   const handleSubmit = () => {
@@ -109,6 +133,30 @@ export default function ComprehensionScreen() {
                   );
                 })}
               </View>
+
+              {submitted && (
+                <TouchableOpacity
+                  style={styles.explainBtn}
+                  onPress={() => handleExplain(q)}
+                  activeOpacity={0.8}
+                  disabled={explainingId === q.id}
+                >
+                  {explainingId === q.id ? (
+                    <ActivityIndicator size="small" color={Colors.accent} />
+                  ) : explanations[q.id] ? (
+                    <View style={styles.explanationPanel}>
+                      <Text style={styles.explanationConcept}>
+                        {explanations[q.id].concept}
+                      </Text>
+                      <Text style={styles.explanationText}>
+                        {explanations[q.id].explanation}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.explainBtnText}>💡 Explain this to me</Text>
+                  )}
+                </TouchableOpacity>
+              )}
             </View>
           );
         })}
@@ -209,4 +257,33 @@ const styles = StyleSheet.create({
   submitBtnDim: { opacity: 0.45 },
   submitBtnText: { fontSize: Typography.fontSizes.base, fontWeight: Typography.fontWeights.semibold, color: Colors.textInverse },
   hint: { fontSize: Typography.fontSizes.xs, color: Colors.textTertiary },
+
+  explainBtn: {
+    marginTop: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  explainBtnText: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.accent,
+    fontWeight: Typography.fontWeights.medium,
+  },
+  explanationPanel: {
+    backgroundColor: Colors.accentLight,
+    borderRadius: Radii.md,
+    padding: Spacing.md,
+    gap: Spacing.xs,
+    marginTop: Spacing.xs,
+  },
+  explanationConcept: {
+    fontSize: Typography.fontSizes.xs,
+    fontWeight: Typography.fontWeights.semibold,
+    color: Colors.accentDark,
+    textTransform: 'uppercase',
+    letterSpacing: Typography.letterSpacing.wider,
+  },
+  explanationText: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.text,
+    lineHeight: Typography.fontSizes.sm * 1.6,
+  },
 });

@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { selection } from '../utils/haptics';
 import { Colors, Typography, Spacing, Radii } from '../constants/theme';
-import { useAuthStore, useProgressStore } from '../store';
+import { useAuthStore, useProgressStore, usePreferencesStore } from '../store';
 import { useGoalStore } from '../store/goalStore';
 import { Card, StatCard, WpmChart, ProfileSkeleton } from '../components/common';
 import { WPM_BENCHMARKS } from '../constants';
@@ -115,6 +115,7 @@ export default function ProfileScreen() {
   const { user, logout } = useAuthStore();
   const { stats, sessions, isLoading, loadProgress } = useProgressStore();
   const { goal, setGoal, loadGoal, todaySessions } = useGoalStore();
+  const { darkMode, setDarkMode } = usePreferencesStore();
 
   const [reminderOn, setReminderOn] = useState(goal.reminderEnabled);
   const [showGallery, setShowGallery] = useState(false);
@@ -297,6 +298,25 @@ export default function ProfileScreen() {
           )}
         </Card>
 
+        {/* Dark mode */}
+        <Card style={styles.settingsCard}>
+          <Text style={styles.sectionTitle}>Appearance</Text>
+          <View style={styles.darkModeOptions}>
+            {(['system', 'light', 'dark'] as const).map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                style={[styles.darkModeOption, darkMode === mode && styles.darkModeOptionActive]}
+                onPress={() => { setDarkMode(mode); selection(); }}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.darkModeText, darkMode === mode && styles.darkModeTextActive]}>
+                  {mode === 'system' ? '📱 System' : mode === 'light' ? '☀️ Light' : '🌙 Dark'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Card>
+
         {/* Dev-only: in-app component gallery */}
         {__DEV__ && (
           <TouchableOpacity
@@ -377,4 +397,30 @@ const styles = StyleSheet.create({
 
   logoutBtn: { alignItems: 'center', paddingVertical: Spacing.md },
   logoutText: { fontSize: Typography.fontSizes.base, color: Colors.error, fontWeight: Typography.fontWeights.medium },
+
+  darkModeOptions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  darkModeOption: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.background,
+    alignItems: 'center',
+  },
+  darkModeOptionActive: {
+    borderColor: Colors.accent,
+    backgroundColor: Colors.accentLight,
+  },
+  darkModeText: {
+    fontSize: Typography.fontSizes.sm,
+    fontWeight: Typography.fontWeights.medium,
+    color: Colors.textSecondary,
+  },
+  darkModeTextActive: {
+    color: Colors.accentDark,
+  },
 });

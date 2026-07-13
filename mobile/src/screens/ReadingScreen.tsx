@@ -34,7 +34,7 @@ type FontSizeIndex = 0 | 1 | 2 | 3;
 export default function ReadingScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const { passage } = route.params;
+  const { passage, questions: passedQuestions } = route.params;
   const insets = useSafeAreaInsets();
 
   const { startSession, endSession, pauseSession, resumeSession, autoSave, clearAutoSave, questionsByPassage } = useSessionStore();
@@ -137,7 +137,7 @@ export default function ReadingScreen() {
     const timeTaken = stop();
     endSession();
     await clearAutoSave();
-    const questions = questionsByPassage[passage.id] ?? [];
+    const questions = passedQuestions ?? questionsByPassage[passage.id] ?? [];
     const telemetry = {
       regressions: regressionsRef.current,
       timeToFirstScrollMs: timeToFirstScrollMs.current,

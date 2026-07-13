@@ -1,21 +1,25 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
+  Alert,
+  ActivityIndicator,
   Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { selection, impactMedium } from '../utils/haptics';
-import { SessionStackParamList, DifficultyLevel, PassageCategory, Passage } from '../types';
+import { SessionStackParamList, DifficultyLevel, PassageCategory, Passage, Question } from '../types';
 import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme';
 import { useSessionStore, useProgressStore } from '../store';
 import { Button } from '../components/common';
 import { recommendDifficulty } from '../utils/adaptiveDifficulty';
+import { generatePassage } from '../services/aiService';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 
@@ -53,6 +57,12 @@ export default function SessionSetupScreen() {
 
   const [showCustomise, setShowCustomise] = useState(false);
   const [customiseAnim] = useState(new Animated.Value(0));
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiPassage, setAiPassage] = useState<Passage | null>(null);
+  const [aiQuestions, setAiQuestions] = useState<Question[]>([]);
+  const [showAiInput, setShowAiInput] = useState(false);
+  const aiFadeAnim = useRef(new Animated.Value(0)).current;
 
   const recommendation = useMemo(() => recommendDifficulty(sessions), [sessions]);
   const passages = getFilteredPassages();
@@ -101,15 +111,62 @@ export default function SessionSetupScreen() {
 
   const handleSelectPassage = (p: Passage) => {
     try { selection(); } catch {}
+    setAiPassage(null);
     loadPassage(p.id);
     setShowCustomise(false);
     Animated.timing(customiseAnim, { toValue: 0, duration: 200, useNativeDriver: false }).start();
   };
 
+  const handleGenerateAI = async () => {
+    if (!aiTopic.trim()) {
+      Alert.alert('Enter a topic', 'What would you like to read about?');
+      return;
+    }
+    setAiGenerating(true);
+    try {
+      const result = await generatePassage(
+        filters.difficulty !== 'any' ? filters.difficulty : 'intermediate',
+        aiTopic.trim()
+      );
+      const passage: Passage = {
+        id: `ai_${Date.now()}`,
+        title: result.passage.title,
+        text: result.passage.text,
+        wordCount: result.passage.wordCount,
+        difficultyLevel: result.passage.difficultyLevel,
+        topic: result.passage.topic,
+        category: 'general' as PassageCategory,
+        estimatedMinutes: result.passage.estimatedMinutes,
+      };
+      const questions: Question[] = result.questions.map((q, i) => ({
+        id: `ai_${Date.now()}_q${i}`,
+        passageId: passage.id,
+        question: q.question,
+        options: q.options,
+        correctAnswer: q.correctAnswer,
+      }));
+      setAiPassage(passage);
+      setAiQuestions(questions);
+      setShowCustomise(false);
+      Animated.sequence([
+        Animated.timing(customiseAnim, { toValue: 0, duration: 200, useNativeDriver: false }),
+        Animated.timing(aiFadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
+      ]).start();
+    } catch {
+      Alert.alert('Generation failed', 'Could not generate passage. Please try again.');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
   const handleStart = async () => {
-    if (!currentPassage) return;
+    const passage = aiPassage ?? currentPassage;
+    if (!passage) return;
     try { await impactMedium(); } catch {}
-    navigation.navigate('Reading', { passage: currentPassage });
+    navigation.navigate('Reading', {
+      passage,
+      questions: aiPassage ? aiQuestions : undefined,
+    });
   };
 
   const toggleCustomise = () => {
@@ -140,7 +197,7 @@ export default function SessionSetupScreen() {
         </View>
 
         {/* ── Recommendation nudge ── */}
-        {recommendation && filters.difficulty !== recommendation.level && (
+        {!aiPassage && recommendation && filters.difficulty !== recommendation.level && (
           <TouchableOpacity
             style={styles.nudge}
             onPress={() => setFilters({ difficulty: recommendation.level })}
@@ -153,41 +210,83 @@ export default function SessionSetupScreen() {
         )}
 
         {/* ── Featured passage card ── */}
-        <View style={styles.passageCard}>
-          <View style={styles.passageMeta}>
-            <View style={[styles.diffBadge, { backgroundColor: diffColor + '18' }]}>
-              <Text style={[styles.diffBadgeText, { color: diffColor }]}>
-                {DIFF_LABELS[currentPassage.difficultyLevel]}
-              </Text>
+        {aiPassage ? (
+          <Animated.View style={[styles.passageCard, { opacity: aiFadeAnim }]}>
+            <View style={styles.aiBadge}>
+              <Text style={styles.aiBadgeText}>✦ AI Generated</Text>
             </View>
-            <Text style={styles.metaDot}>·</Text>
-            <Text style={styles.metaText}>{currentPassage.topic}</Text>
-            <Text style={styles.metaDot}>·</Text>
-            <Text style={styles.metaText}>~{currentPassage.estimatedMinutes} min</Text>
+            <View style={styles.passageMeta}>
+              <View style={[styles.diffBadge, { backgroundColor: diffColor + '18' }]}>
+                <Text style={[styles.diffBadgeText, { color: diffColor }]}>
+                  {DIFF_LABELS[aiPassage.difficultyLevel]}
+                </Text>
+              </View>
+              <Text style={styles.metaDot}>·</Text>
+              <Text style={styles.metaText}>{aiPassage.topic}</Text>
+              <Text style={styles.metaDot}>·</Text>
+              <Text style={styles.metaText}>~{aiPassage.estimatedMinutes} min</Text>
+            </View>
+            <Text style={styles.passageTitle}>{aiPassage.title}</Text>
+            <Text style={styles.passagePreview} numberOfLines={3}>
+              {aiPassage.text.trim()}
+            </Text>
+            <View style={styles.passageFooter}>
+              <Text style={styles.wordCount}>{aiPassage.wordCount} words</Text>
+              <TouchableOpacity
+                onPress={() => { setAiPassage(null); setAiQuestions([]); }}
+                style={styles.shuffleBtn}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.shuffleText}>✕  Discard</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        ) : (
+          <View style={styles.passageCard}>
+            <View style={styles.passageMeta}>
+              <View style={[styles.diffBadge, { backgroundColor: diffColor + '18' }]}>
+                <Text style={[styles.diffBadgeText, { color: diffColor }]}>
+                  {DIFF_LABELS[currentPassage.difficultyLevel]}
+                </Text>
+              </View>
+              <Text style={styles.metaDot}>·</Text>
+              <Text style={styles.metaText}>{currentPassage.topic}</Text>
+              <Text style={styles.metaDot}>·</Text>
+              <Text style={styles.metaText}>~{currentPassage.estimatedMinutes} min</Text>
+            </View>
+            <Text style={styles.passageTitle}>{currentPassage.title}</Text>
+            <Text style={styles.passagePreview} numberOfLines={3}>
+              {currentPassage.text.trim()}
+            </Text>
+            <View style={styles.passageFooter}>
+              <Text style={styles.wordCount}>{currentPassage.wordCount} words</Text>
+              <TouchableOpacity onPress={handleShuffle} style={styles.shuffleBtn} activeOpacity={0.7}>
+                <Text style={styles.shuffleText}>↻  Shuffle</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-
-          <Text style={styles.passageTitle}>{currentPassage.title}</Text>
-
-          <Text style={styles.passagePreview} numberOfLines={3}>
-            {currentPassage.text.trim()}
-          </Text>
-
-          <View style={styles.passageFooter}>
-            <Text style={styles.wordCount}>{currentPassage.wordCount} words</Text>
-            <TouchableOpacity onPress={handleShuffle} style={styles.shuffleBtn} activeOpacity={0.7}>
-              <Text style={styles.shuffleText}>↻  Shuffle</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        )}
 
         {/* ── Start button ── */}
         <Button
-          label="Start Reading →"
+          label={aiPassage ? 'Start Reading AI Passage →' : 'Start Reading →'}
           onPress={handleStart}
           fullWidth
           size="lg"
           style={styles.startBtn}
         />
+
+        {/* ── AI Generate button ── */}
+        {!showCustomise && (
+          <TouchableOpacity
+            style={styles.aiGenerateBtn}
+            onPress={() => { setShowAiInput(true); toggleCustomise(); }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.aiGenerateBtnText}>✦ Generate with AI</Text>
+            <Text style={styles.aiGenerateBtnSub}>Create a personalised passage on any topic</Text>
+          </TouchableOpacity>
+        )}
 
         {/* ── Customise toggle ── */}
         <TouchableOpacity onPress={toggleCustomise} style={styles.customiseToggle} activeOpacity={0.7}>
@@ -279,6 +378,39 @@ export default function SessionSetupScreen() {
                 <Text style={styles.emptyText}>No passages match these filters.</Text>
                 <TouchableOpacity onPress={() => setFilters({ difficulty: 'any', category: 'any' })}>
                   <Text style={styles.resetText}>Reset filters</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* ── AI Generation ── */}
+            {showAiInput && (
+              <View style={styles.aiSection}>
+                <Text style={styles.filterLabel}>GENERATE WITH AI</Text>
+                <Text style={styles.aiSectionSub}>
+                  Create a custom passage on any topic you want to read about.
+                </Text>
+                <TextInput
+                  style={styles.aiInput}
+                  placeholder="Enter a topic (e.g. 'black holes', 'Roman architecture')"
+                  placeholderTextColor={Colors.textTertiary}
+                  value={aiTopic}
+                  onChangeText={setAiTopic}
+                  editable={!aiGenerating}
+                />
+                <TouchableOpacity
+                  style={[styles.aiSubmit, aiGenerating && styles.aiSubmitDisabled]}
+                  onPress={handleGenerateAI}
+                  disabled={aiGenerating}
+                  activeOpacity={0.85}
+                >
+                  {aiGenerating ? (
+                    <View style={styles.aiGeneratingRow}>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <Text style={styles.aiSubmitText}>  Generating…</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.aiSubmitText}>✦ Generate Passage</Text>
+                  )}
                 </TouchableOpacity>
               </View>
             )}
@@ -455,4 +587,71 @@ const styles = StyleSheet.create({
   emptyFilters: { alignItems: 'center', paddingVertical: Spacing.xl, gap: Spacing.sm },
   emptyText: { fontSize: Typography.fontSizes.base, color: Colors.textSecondary },
   resetText: { fontSize: Typography.fontSizes.base, color: Colors.accent, fontWeight: Typography.fontWeights.semibold },
+
+  aiGenerateBtn: {
+    backgroundColor: Colors.accentLight,
+    borderRadius: Radii.xl,
+    padding: Spacing.lg,
+    alignItems: 'center',
+    gap: Spacing.xs,
+    borderWidth: 1.5,
+    borderColor: Colors.accent + '40',
+    borderStyle: 'dashed',
+  },
+  aiGenerateBtnText: {
+    fontSize: Typography.fontSizes.base,
+    fontWeight: Typography.fontWeights.semibold,
+    color: Colors.accentDark,
+  },
+  aiGenerateBtnSub: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.textSecondary,
+  },
+  aiBadge: {
+    backgroundColor: Colors.accent,
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    borderRadius: Radii.full,
+    marginBottom: Spacing.xs,
+  },
+  aiBadgeText: {
+    fontSize: Typography.fontSizes.xs,
+    fontWeight: Typography.fontWeights.semibold,
+    color: '#fff',
+  },
+  aiSection: {
+    marginTop: Spacing.base,
+    paddingTop: Spacing.base,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+    gap: Spacing.sm,
+  },
+  aiSectionSub: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.textSecondary,
+    lineHeight: Typography.fontSizes.sm * 1.5,
+  },
+  aiInput: {
+    backgroundColor: Colors.background,
+    borderRadius: Radii.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    padding: Spacing.md,
+    fontSize: Typography.fontSizes.base,
+    color: Colors.text,
+  },
+  aiSubmit: {
+    backgroundColor: Colors.accent,
+    paddingVertical: Spacing.base,
+    borderRadius: Radii.md,
+    alignItems: 'center',
+  },
+  aiSubmitDisabled: { opacity: 0.6 },
+  aiGeneratingRow: { flexDirection: 'row', alignItems: 'center' },
+  aiSubmitText: {
+    fontSize: Typography.fontSizes.base,
+    fontWeight: Typography.fontWeights.semibold,
+    color: '#fff',
+  },
 });
