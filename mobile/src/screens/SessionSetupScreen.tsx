@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Animated,
 } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -343,34 +344,38 @@ export default function SessionSetupScreen() {
                 <Text style={[styles.filterLabel, { marginTop: Spacing.base }]}>
                   PASSAGES ({passages.length})
                 </Text>
-                <View style={styles.passageList}>
-                  {passages.map(p => {
-                    const isSelected = p.id === currentPassage.id;
-                    const dc = DIFF_COLORS[p.difficultyLevel] ?? Colors.textSecondary;
-                    return (
-                      <TouchableOpacity
-                        key={p.id}
-                        style={[styles.listItem, isSelected && styles.listItemActive]}
-                        onPress={() => handleSelectPassage(p)}
-                        activeOpacity={0.8}
-                      >
-                        <View style={[styles.listDot, isSelected && { backgroundColor: Colors.accent }]}>
-                          {isSelected && <Text style={styles.listCheck}>✓</Text>}
-                        </View>
-                        <View style={styles.listBody}>
-                          <Text style={[styles.listTitle, isSelected && { color: Colors.accentDark }]}>
-                            {p.title}
-                          </Text>
-                          <View style={styles.listMeta}>
-                            <View style={[styles.listBadge, { backgroundColor: dc + '18' }]}>
-                              <Text style={[styles.listBadgeText, { color: dc }]}>{p.difficultyLevel}</Text>
-                            </View>
-                            <Text style={styles.listMetaText}>{p.wordCount} words</Text>
+                <View style={styles.flashListContainer}>
+                  <FlashList
+                    data={passages}
+                    keyExtractor={(p) => p.id}
+                    estimatedItemSize={72}
+                    renderItem={({ item: p }) => {
+                      const isSelected = p.id === currentPassage.id;
+                      const dc = DIFF_COLORS[p.difficultyLevel] ?? Colors.textSecondary;
+                      return (
+                        <TouchableOpacity
+                          style={[styles.listItem, isSelected && styles.listItemActive]}
+                          onPress={() => handleSelectPassage(p)}
+                          activeOpacity={0.8}
+                        >
+                          <View style={[styles.listDot, isSelected && { backgroundColor: Colors.accent }]}>
+                            {isSelected && <Text style={styles.listCheck}>✓</Text>}
                           </View>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
+                          <View style={styles.listBody}>
+                            <Text style={[styles.listTitle, isSelected && { color: Colors.accentDark }]}>
+                              {p.title}
+                            </Text>
+                            <View style={styles.listMeta}>
+                              <View style={[styles.listBadge, { backgroundColor: dc + '18' }]}>
+                                <Text style={[styles.listBadgeText, { color: dc }]}>{p.difficultyLevel}</Text>
+                              </View>
+                              <Text style={styles.listMetaText}>{p.wordCount} words</Text>
+                            </View>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    }}
+                  />
                 </View>
               </>
             ) : (
@@ -555,6 +560,7 @@ const styles = StyleSheet.create({
   pillTextActive: { color: '#FFFFFF' },
 
   passageList: { gap: Spacing.sm, marginTop: Spacing.xs },
+  flashListContainer: { height: 320, marginTop: Spacing.xs },
   listItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
