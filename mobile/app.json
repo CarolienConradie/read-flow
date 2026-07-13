@@ -33,7 +33,8 @@
       "expo-splash-screen",
       "expo-web-browser",
       "expo-notifications",
-      "expo-haptics"
+      "expo-haptics",
+      "@config-plugins/detox"
     ]
   }
 }

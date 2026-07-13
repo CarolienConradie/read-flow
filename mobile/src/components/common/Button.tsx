@@ -22,6 +22,7 @@ interface ButtonProps {
   style?: ViewStyle;
   labelStyle?: TextStyle;
   fullWidth?: boolean;
+  testID?: string;
 }
 
 export default function Button({
@@ -34,6 +35,7 @@ export default function Button({
   style,
   labelStyle,
   fullWidth = false,
+  testID,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
 
@@ -42,6 +44,7 @@ export default function Button({
       onPress={onPress}
       disabled={isDisabled}
       activeOpacity={0.75}
+      testID={testID}
       style={[
         styles.base,
         styles[variant],

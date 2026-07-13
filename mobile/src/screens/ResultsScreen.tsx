@@ -243,7 +243,7 @@ export default function ResultsScreen() {
             <TouchableOpacity style={styles.primaryBtn} onPress={goAgain} activeOpacity={0.85}>
               <Text style={styles.primaryBtnText}>{isSkim ? 'Read It Properly →' : 'Read Another →'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={goHome} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.secondaryBtn} onPress={goHome} activeOpacity={0.85} testID="back-to-dashboard">
               <Text style={styles.secondaryBtnText}>Back to Dashboard</Text>
             </TouchableOpacity>
           </View>

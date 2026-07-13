@@ -269,6 +269,7 @@ export default function ReadingScreen() {
         scrollEventThrottle={16}
         onScroll={handleScroll}
         scrollEnabled={!isPaused}
+        testID="reading-scroll"
       >
         <View style={styles.passageHeader}>
           <Text style={[styles.passageTitle, { fontSize: fontSize + 2 }]}>{passage.title}</Text>
@@ -304,6 +305,7 @@ export default function ReadingScreen() {
           style={[styles.finishBtn, !reachedEnd && styles.finishBtnDim]}
           onPress={handleFinished}
           activeOpacity={0.85}
+          testID="finish-reading-button"
         >
           <Text style={styles.finishBtnText}>
             {reachedEnd ? "I've Finished Reading →" : 'Read to the end to continue'}

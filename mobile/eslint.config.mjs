@@ -41,6 +41,6 @@ export default [
     },
   },
   {
-    ignores: ['dist/', 'web/', 'node_modules/', 'public/', 'scripts/'],
+    ignores: ['dist/', 'web/', 'node_modules/', 'public/', 'scripts/', 'e2e/'],
   },
 ];

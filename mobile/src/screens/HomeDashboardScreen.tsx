@@ -188,7 +188,7 @@ export default function HomeDashboardScreen() {
         )}
 
         {/* ── Motivational CTA ──────────────────── */}
-        <TouchableOpacity style={styles.ctaCard} onPress={handleStartSession} activeOpacity={0.88}>
+        <TouchableOpacity style={styles.ctaCard} onPress={handleStartSession} activeOpacity={0.88} testID="start-session-cta">
           <View style={styles.ctaContent}>
             <Text style={styles.ctaHeadline}>{message.headline}</Text>
             <Text style={styles.ctaSub}>{message.sub}</Text>
@@ -354,8 +354,8 @@ export default function HomeDashboardScreen() {
           <View style={styles.section}>
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>Recent Sessions</Text>
-              {sessions.length > 5 && (
-                <TouchableOpacity onPress={() => navigation.navigate('Analytics')}>
+                {sessions.length > 5 && (
+                <TouchableOpacity onPress={() => navigation.navigate('Analytics')} testID="see-all-link">
                   <Text style={styles.seeAll}>See all →</Text>
                 </TouchableOpacity>
               )}

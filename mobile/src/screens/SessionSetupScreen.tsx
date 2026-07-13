@@ -275,6 +275,7 @@ export default function SessionSetupScreen() {
           fullWidth
           size="lg"
           style={styles.startBtn}
+          testID="start-reading-button"
         />
 
         {/* ── AI Generate button ── */}

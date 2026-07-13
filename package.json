@@ -16,6 +16,7 @@
     "clean": "turbo run clean"
   },
   "devDependencies": {
+    "@babel/runtime": "^8.0.0",
     "turbo": "^2.0.0"
   },
   "engines": {
