@@ -1,7 +1,5 @@
 import { getMotivationalMessage, getStreakMilestoneMessage, getSessionCompletionMessage } from '../motivationalMessages';
-import type { MotivationalMessage } from '../motivationalMessages';
 import type { UserStats } from '../../types';
-import type { PerformanceMetrics } from '../analytics';
 
 function makeStats(overrides: Partial<UserStats> = {}): UserStats {
   return {
@@ -15,26 +13,6 @@ function makeStats(overrides: Partial<UserStats> = {}): UserStats {
     lastSessionDate: null,
     bestWpm: 0,
     bestGrade: '—',
-    ...overrides,
-  };
-}
-
-function makeMetrics(overrides: Partial<PerformanceMetrics> = {}): PerformanceMetrics {
-  return {
-    weeklyImprovement: 0,
-    consistencyScore: 50,
-    averageSessionDuration: 120,
-    speedTrend: 'stable',
-    comprehensionTrend: 'stable',
-    bestDifficulty: null,
-    bestCategory: null,
-    bestTimeOfDay: null,
-    peakWpm: 350,
-    recentWpmSlice: [200, 220, 250],
-    recentCompSlice: [80, 85, 75],
-    weeklyStats: [],
-    dailyActivity: [],
-    timeOfDayBuckets: [],
     ...overrides,
   };
 }
