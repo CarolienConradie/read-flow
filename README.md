@@ -150,7 +150,7 @@ WPM Benchmarks: <150 Building | 150-238 Below Avg | 238-350 Average | 350-500 Fa
 ```bash
 # Clone & install
 git clone <repo-url>
-cd readflow-app/mobile
+cd read-flow/mobile
 npm install
 
 # Configure Firebase
@@ -176,7 +176,7 @@ firebase functions:secrets:set ANTHROPIC_API_KEY
 ## Project Structure
 
 ```
-readflow-app/
+read-flow/
 ├── apps/
 │   └── mobile/              # Expo React Native app
 │       └── src/
