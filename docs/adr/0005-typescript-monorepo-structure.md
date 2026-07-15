@@ -20,7 +20,7 @@ Adopt **Turborepo** to manage the monorepo with shared TypeScript types in a `pa
 ## Proposed Structure
 
 ```
-readflow-app/
+read-flow/
 ├── packages/
 │   └── shared/              # Shared TypeScript types and utilities
 │       ├── src/
