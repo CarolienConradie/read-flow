@@ -39,7 +39,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: npx firebase-tools deploy --only hosting,functions,firestore:rules
+        run: npx firebase-tools deploy --only hosting,firestore:rules
 
       - name: Deploy preview to Firebase
         if: github.event_name == 'pull_request'
