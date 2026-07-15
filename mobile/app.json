@@ -31,9 +31,7 @@
     "plugins": [
       "expo-font",
       "expo-splash-screen",
-      "expo-web-browser",
-      "expo-haptics",
-      "@config-plugins/detox"
+      "expo-web-browser"
     ]
   }
 }
