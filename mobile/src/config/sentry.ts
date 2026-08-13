@@ -1,9 +1,11 @@
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
 const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
 
+type SeverityLevel = 'fatal' | 'error' | 'warning' | 'log' | 'info' | 'debug';
+
 type SentryClient = {
   captureException: (e: unknown, opts?: { extra?: Record<string, unknown> }) => void;
-  captureMessage: (m: string, l?: { level: string }) => void;
+  captureMessage: (m: string, level?: SeverityLevel) => void;
 };
 
 let sentry: SentryClient | null = null;
@@ -21,7 +23,7 @@ export async function initSentry(): Promise<void> {
     });
     sentry = {
       captureException: (e, opts) => Sentry.captureException(e, opts),
-      captureMessage: (m, l) => Sentry.captureMessage(m, l),
+      captureMessage: (m, level) => Sentry.captureMessage(m, level),
     };
   } catch {
     // Sentry native module not available
@@ -36,8 +38,8 @@ export function captureError(error: unknown, context?: Record<string, unknown>) 
   }
 }
 
-export function captureMessage(message: string, level: string = 'warning') {
+export function captureMessage(message: string, level: SeverityLevel = 'warning') {
   if (sentry) {
-    sentry.captureMessage(message, { level });
+    sentry.captureMessage(message, level);
   }
 }
