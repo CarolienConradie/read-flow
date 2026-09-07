@@ -12,7 +12,7 @@ import {
 } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '../utils/logger';
-import { auth } from '../config/firebase';
+import { auth, isFirebaseConfigured } from '../config/firebase';
 import { AuthState, User } from '../types';
 import { DEMO_EMAIL, DEMO_USER_ID, buildDemoSessions } from '../utils/demoSeed';
 
@@ -104,6 +104,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
   error: null,
 
   login: async (email, password) => {
+    if (!isFirebaseConfigured) {
+      set({ error: 'Sign-in is unavailable in this build. Try the demo instead.', isSubmitting: false });
+      return;
+    }
     set({ isSubmitting: true, error: null });
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
@@ -115,6 +119,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 
   signup: async (name, email, password) => {
+    if (!isFirebaseConfigured) {
+      set({ error: 'Sign-in is unavailable in this build. Try the demo instead.', isSubmitting: false });
+      return;
+    }
     set({ isSubmitting: true, error: null });
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
@@ -127,6 +135,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 
   loginWithGoogleCredential: async (idToken) => {
+    if (!isFirebaseConfigured) {
+      set({ error: 'Sign-in is unavailable in this build. Try the demo instead.', isSubmitting: false });
+      return;
+    }
     set({ isSubmitting: true, error: null });
     try {
       const googleCredential = GoogleAuthProvider.credential(idToken);
@@ -186,6 +198,13 @@ export const useAuthStore = create<AuthStore>((set) => ({
       }
     } catch (err) {
       logger.warn('[auth] demo restore check failed', err);
+    }
+
+    // No config means no session to restore — let the app finish booting so
+    // the login screen (and the demo button on it) still render.
+    if (!isFirebaseConfigured) {
+      set({ isLoading: false });
+      return;
     }
 
     return new Promise<void>((resolve) => {
