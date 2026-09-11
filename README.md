@@ -1,13 +1,13 @@
 # ReadFlow — AI-Powered Reading Trainer
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-All_rights_reserved-orange.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript)](https://www.typescriptlang.org/)
 [![Expo](https://img.shields.io/badge/Expo-54-000020?logo=expo)](https://expo.dev)
 [![React Native](https://img.shields.io/badge/React_Native-0.81-61DAFB?logo=react)](https://reactnative.dev)
 [![Firebase](https://img.shields.io/badge/Firebase-FFCA28?logo=firebase)](https://firebase.google.com)
 [![Zustand](https://img.shields.io/badge/Zustand-5-4B32C3)](https://github.com/pmndrs/zustand)
 [![CI/CD](https://img.shields.io/badge/CI/CD-GitHub_Actions-2088FF?logo=githubactions)](https://github.com/features/actions)
-[![Tests](https://img.shields.io/badge/tests-144_passing-4A7C59)]()
+[![Tests](https://img.shields.io/badge/tests-148_passing-4A7C59)]()
 
 > **ReadFlow** is a production-grade mobile app that helps you read faster, comprehend more, and retain longer — backed by AI, spaced repetition, and reading science. Built and shipped by a senior React Native engineer.
 
@@ -196,8 +196,9 @@ read-flow/
 │   ├── adr/                 # Architecture Decision Records
 │   │   ├── 0001-zustand-over-redux.md
 │   │   ├── 0002-sm2-spaced-repetition.md
-│   │   ├── 0003-offline-first.md
-│   │   └── 0004-firebase-over-self-hosted.md
+│   │   ├── 0003-offline-first-data-strategy.md
+│   │   ├── 0004-firebase-over-self-hosted.md
+│   │   └── 0005-typescript-monorepo-structure.md
 │   └── BACKEND_SETUP.md     # Firebase deployment runbook
 └── firestore.rules          # Security rules
 ```
@@ -212,12 +213,13 @@ Every major architectural decision is documented with context, options considere
 - **[ADR-0002](docs/adr/0002-sm2-spaced-repetition.md)** — Why SM-2 for spaced repetition
 - **[ADR-0003](docs/adr/0003-offline-first-data-strategy.md)** — Offline-first 3-tier caching strategy
 - **[ADR-0004](docs/adr/0004-firebase-over-self-hosted.md)** — Firebase as backend platform
+- **[ADR-0005](docs/adr/0005-typescript-monorepo-structure.md)** — TypeScript monorepo structure
 
 ---
 
 ## Tests
 
-**144 tests, 20 test suites** — covering stores, utilities, services, hooks, and components.
+**148 tests, 21 test suites** — covering stores, utilities, services, hooks, and components.
 
 ```bash
 cd mobile
@@ -230,4 +232,4 @@ npm run lint          # ESLint 9 flat config
 
 ## License
 
-MIT
+All rights reserved
