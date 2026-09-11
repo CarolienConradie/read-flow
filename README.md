@@ -232,4 +232,4 @@ npm run lint          # ESLint 9 flat config
 
 ## License
 
-All rights reserved
+All rights reserved (viewing only). See [LICENSE](LICENSE).
