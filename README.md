@@ -110,7 +110,7 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 | **Charts** | react-native-svg |
 | **CI/CD** | GitHub Actions + google-github-actions/auth |
 | **Crash Reporting** | Sentry (integrated) |
-| **Testing** | Jest + @testing-library/react-native (144 tests) |
+| **Testing** | Jest + @testing-library/react-native (148 tests) |
 
 ---
 
