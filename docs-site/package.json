@@ -1,5 +1,7 @@
 {
   "name": "readflow-docs",
+  "license": "UNLICENSED",
+
   "version": "1.0.0",
   "private": true,
   "description": "Documentation for the ReadFlow app — pulls real design tokens from the mobile app.",

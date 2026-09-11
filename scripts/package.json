@@ -1,5 +1,7 @@
 {
   "name": "readflow-scripts",
+  "license": "UNLICENSED",
+
   "version": "1.0.0",
   "description": "One-off admin scripts (Firestore seeding, etc.)",
   "private": true,
