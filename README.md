@@ -6,7 +6,8 @@
 [![React Native](https://img.shields.io/badge/React_Native-0.81-61DAFB?logo=react)](https://reactnative.dev)
 [![Firebase](https://img.shields.io/badge/Firebase-FFCA28?logo=firebase)](https://firebase.google.com)
 [![Zustand](https://img.shields.io/badge/Zustand-5-4B32C3)](https://github.com/pmndrs/zustand)
-[![CI/CD](https://img.shields.io/badge/CI/CD-GitHub_Actions-2088FF?logo=githubactions)](https://github.com/features/actions)
+[![CI](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml)
+[![Deploy](https://github.com/CarolienConradie/read-flow/actions/workflows/deploy.yml/badge.svg)](https://github.com/CarolienConradie/read-flow/actions/workflows/deploy.yml)
 [![Tests](https://img.shields.io/badge/tests-148_passing-4A7C59)]()
 
 > **ReadFlow** is a production-grade mobile app that helps you read faster, comprehend more, and retain longer — backed by AI, spaced repetition, and reading science. Built and shipped by a senior React Native engineer.
