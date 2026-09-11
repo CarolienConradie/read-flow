@@ -27,3 +27,6 @@ coverage/
 # Service account credentials — NEVER commit these
 serviceAccount.json
 **/serviceAccount*.json
+
+# AI tool configs
+.claude/
