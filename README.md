@@ -8,7 +8,7 @@
 [![Zustand](https://img.shields.io/badge/Zustand-5-4B32C3)](https://github.com/pmndrs/zustand)
 [![CI](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml)
 [![Deploy](https://github.com/CarolienConradie/read-flow/actions/workflows/deploy.yml/badge.svg)](https://github.com/CarolienConradie/read-flow/actions/workflows/deploy.yml)
-[![Tests](https://img.shields.io/badge/tests-148_passing-4A7C59)]()
+[![Tests](https://img.shields.io/badge/tests-148_passing-4A7C59)](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml)
 
 > **ReadFlow** is a production-grade mobile app that helps you read faster, comprehend more, and retain longer — backed by AI, spaced repetition, and reading science. Built and shipped by a senior React Native engineer.
 
@@ -91,7 +91,7 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 - **Dark mode** — system preference + manual override
 - **Haptic feedback** — comprehensive throughout (selection, navigation, completion)
 - **Daily goal + streak system** — with motivational messages and milestone celebrations
-- **CI/CD** — GitHub Actions with Firebase deploy (hosting + functions + Firestore rules), preview deploys for PRs
+- **CI/CD** — GitHub Actions with Firebase deploy (hosting + Firestore rules; Cloud Functions deploy separately — see [Deploy Cloud Functions](#deploy-cloud-functions)), preview deploys for PRs
 - **ESLint 9 flat config** — TypeScript 5.7 strict mode throughout
 
 ---
