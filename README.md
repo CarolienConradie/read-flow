@@ -108,7 +108,7 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 | **AI** | Claude (via Cloud Functions + @anthropic-ai/sdk) |
 | **Offline** | AsyncStorage (3-tier caching) |
 | **Charts** | react-native-svg |
-| **CI/CD** | GitHub Actions + google-github-actions/auth |
+| **CI/CD** | GitHub Actions (lint · typecheck · test · web build) + Firebase deploy |
 | **Crash Reporting** | Sentry (integrated) |
 | **Testing** | Jest + @testing-library/react-native (148 tests) |
 
@@ -150,7 +150,7 @@ WPM Benchmarks: <150 Building | 150-238 Below Avg | 238-350 Average | 350-500 Fa
 
 ```bash
 # Clone & install
-git clone <repo-url>
+git clone https://github.com/CarolienConradie/read-flow.git
 cd read-flow/mobile
 npm install
 
@@ -178,21 +178,23 @@ firebase functions:secrets:set ANTHROPIC_API_KEY
 
 ```
 read-flow/
-├── apps/
-│   └── mobile/              # Expo React Native app
-│       └── src/
-│           ├── components/  # UI components (common + charts)
-│           ├── config/      # Firebase client setup
-│           ├── constants/   # Theme, passages, WPM benchmarks
-│           ├── contexts/    # ThemeContext (dark mode)
-│           ├── navigation/  # Root → Auth/Main/Session navigators
-│           ├── screens/     # 14 screen components
-│           ├── services/    # Passage + AI service layers
-│           ├── store/       # 6 Zustand stores
-│           ├── types/       # Shared TypeScript types
-│           └── utils/       # Scoring, analytics, haptics, etc.
-├── functions/               # Cloud Functions (Node.js 20)
+├── mobile/                  # Expo React Native app (iOS, Android, web PWA)
+│   └── src/
+│       ├── components/      # UI components (common + charts)
+│       ├── config/          # Firebase client setup
+│       ├── constants/       # Theme, passages, WPM benchmarks
+│       ├── contexts/        # ThemeContext (dark mode)
+│       ├── navigation/      # Root → Auth/Main/Session navigators
+│       ├── screens/         # 14 screen components
+│       ├── services/        # Passage + AI service layers
+│       ├── store/           # 6 Zustand stores
+│       ├── types/           # Shared TypeScript types
+│       └── utils/           # Scoring, analytics, haptics, etc.
+├── functions/               # Cloud Functions (Node.js 22)
 │   └── src/index.ts         # generatePassage, explainQuestion, etc.
+├── packages/shared/         # Code shared between workspaces
+├── docs-site/               # Next.js + Nextra documentation site
+├── scripts/                 # Content seeding
 ├── docs/
 │   ├── adr/                 # Architecture Decision Records
 │   │   ├── 0001-zustand-over-redux.md
