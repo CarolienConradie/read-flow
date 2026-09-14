@@ -65,7 +65,7 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 ### 🏗 Architecture
 - **Offline-first 3-tier caching** — Bundled content → AsyncStorage → Firestore, with graceful degradation at every level
 - **SM-2 spaced repetition** — The same algorithm powering Anki, adapted for reading comprehension review
-- **Precomputed analytics** — Client-side aggregation with Firestore-backed persistence; no expensive queries
+- **Precomputed analytics** — an `onSessionWritten` trigger keeps one `stats/{userId}` rollup so the client never aggregates; until the functions are deployed, the client keeps an incremental local estimate
 - **AI service layer** — Cloud Functions hold the Anthropic key server-side (never ships in the bundle), with JSON Schema structured output for guaranteed-valid responses
 
 ### 🔬 Science-Backed Scoring
@@ -78,8 +78,10 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 - **"Explain this to me"** — tap any quiz question for an AI explanation of the concept
 - **Weekly AI review** — personalised reading summary with strengths, focus areas, and tips
 
+All three call the Cloud Functions, which are written and built in CI but not deployed yet — see [Deploy Cloud Functions](#deploy-cloud-functions).
+
 ### 📱 Production Polish
-- **EAS Build** — iOS TestFlight + Android internal track configured
+- **EAS Build** — development, preview and production profiles; Android internal-track submission is configured, iOS submission still has placeholder Apple IDs
 - **Dark mode** — system preference + manual override
 - **Haptic feedback** — comprehensive throughout (selection, navigation, completion)
 - **Daily goal + streak system** — with motivational messages and milestone celebrations
@@ -94,33 +96,33 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 |-------|-----------|
 | **Framework** | Expo SDK 54 · React Native 0.81 |
 | **Language** | TypeScript 5.7 (strict) |
-| **State** | Zustand 5 with Redux DevTools |
+| **State** | Zustand 5 (6 stores) |
 | **Auth & DB** | Firebase Auth + Firestore |
 | **Navigation** | React Navigation 7 (Stack + Bottom Tabs) |
 | **AI** | Claude (via Cloud Functions + @anthropic-ai/sdk) |
 | **Offline** | AsyncStorage (3-tier caching) |
 | **Charts** | react-native-svg |
 | **CI/CD** | GitHub Actions (lint · typecheck · test · web build) + Firebase deploy |
-| **Crash Reporting** | Sentry (integrated) |
+| **Crash Reporting** | Sentry (wired in; no DSN set yet) |
 | **Testing** | Jest + @testing-library/react-native (148 tests) |
 
 ---
 
-## Screens (14 Total)
+## Screens (13, plus a component gallery)
 
 | Screen | What It Does |
 |--------|-------------|
 | **Splash** | Animated logo, restores Firebase auth session |
 | **Onboarding** | 3-slide carousel (first launch) |
-| **Login / Signup** | Email/password + Google Sign-In |
+| **Login / Signup** | Email/password; Google Sign-In on iOS and Android |
 | **Forgot Password** | Firebase reset email flow |
-| **Home Dashboard** | Daily goal ring, streak, AI weekly review, stats, recent sessions |
-| **Session Setup** | Difficulty/category filters, AI passage generation |
+| **Home Dashboard** | Daily goal ring, streak, AI weekly review (needs the functions), stats, recent sessions |
+| **Session Setup** | Difficulty/category filters, AI passage generation (needs the functions) |
 | **Reading** | Timed reader with font control, scroll telemetry, pause/resume |
 | **Comprehension** | Multi-choice quiz with AI "Explain this" feature |
 | **Results** | Animated grade circle, WPM/comprehension breakdown, coaching |
 | **Analytics** | WPM trend, comprehension bar chart, consistency heatmap |
-| **Profile** | Dark mode toggle, daily reminder, goal settings, stats |
+| **Profile** | Dark mode (system or manual), daily reminder setting, goal settings, stats — the reminder is saved but won't fire until `expo-notifications` is installed |
 | **Review Session** | SM-2 spaced repetition card review |
 
 ---
@@ -128,10 +130,11 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 ## Scoring System
 
 ```
-Effective WPM = WPM × (Comprehension / 100)
-Adjusted Score = WPM percentile × comprehension × difficulty multiplier
+Effective WPM  = WPM × (Comprehension / 100)
+Adjusted Score = (0.4 × min(WPM / 350, 1) + 0.6 × Comprehension / 100) × 100
+                 × difficulty (beginner 1.0 · intermediate 1.25 · advanced 1.5), capped at 150
 
-Grades: S (90-100), A (80-89), B (65-79), C (50-64), D (35-49), F (<35)
+Grades (adjusted score): S ≥ 110 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D ≥ 40 · F < 40
 
 WPM Benchmarks: <150 Building | 150-238 Below Avg | 238-350 Average | 350-500 Fast | 500+ Speed Reader
 ```
@@ -141,12 +144,13 @@ WPM Benchmarks: <150 Building | 150-238 Below Avg | 238-350 Average | 350-500 Fa
 ## Getting Started
 
 ```bash
-# Clone & install
+# Clone & install (npm workspaces — install from the root)
 git clone https://github.com/CarolienConradie/read-flow.git
-cd read-flow/mobile
+cd read-flow
 npm install
 
 # Configure Firebase
+cd mobile
 cp .env.example .env
 # Fill in EXPO_PUBLIC_FIREBASE_* values from Firebase Console
 
@@ -157,11 +161,11 @@ npx expo start
 ### Deploy Cloud Functions
 
 ```bash
-# Requires Firebase Blaze plan for Claude API access
-cd functions
-npm install
-npm run deploy
+# Requires the Firebase Blaze plan. Set the secret first — the functions read it at deploy time.
 firebase functions:secrets:set ANTHROPIC_API_KEY
+cd functions
+npm run build
+npm run deploy
 ```
 
 ---
@@ -177,7 +181,7 @@ read-flow/
 │       ├── constants/       # Theme, passages, WPM benchmarks
 │       ├── contexts/        # ThemeContext (dark mode)
 │       ├── navigation/      # Root → Auth/Main/Session navigators
-│       ├── screens/         # 14 screen components
+│       ├── screens/         # 13 screens + a component gallery
 │       ├── services/        # Passage + AI service layers
 │       ├── store/           # 6 Zustand stores
 │       ├── types/           # Shared TypeScript types
