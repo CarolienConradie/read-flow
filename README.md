@@ -1,24 +1,16 @@
-# ReadFlow — AI-Powered Reading Trainer
+# ReadFlow
 
-[![License](https://img.shields.io/badge/license-All_rights_reserved-orange.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript)](https://www.typescriptlang.org/)
-[![Expo](https://img.shields.io/badge/Expo-54-000020?logo=expo)](https://expo.dev)
-[![React Native](https://img.shields.io/badge/React_Native-0.81-61DAFB?logo=react)](https://reactnative.dev)
-[![Firebase](https://img.shields.io/badge/Firebase-FFCA28?logo=firebase)](https://firebase.google.com)
-[![Zustand](https://img.shields.io/badge/Zustand-5-4B32C3)](https://github.com/pmndrs/zustand)
+Reading trainer that weights speed by comprehension — timed passages, comprehension checks, skim detection and spaced review.
+
 [![CI](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml)
 [![Deploy](https://github.com/CarolienConradie/read-flow/actions/workflows/deploy.yml/badge.svg)](https://github.com/CarolienConradie/read-flow/actions/workflows/deploy.yml)
-[![Tests](https://img.shields.io/badge/tests-148_passing-4A7C59)](https://github.com/CarolienConradie/read-flow/actions/workflows/ci.yml)
-
-> **ReadFlow** is a production-grade mobile app that helps you read faster, comprehend more, and retain longer — backed by AI, spaced repetition, and reading science. Built and shipped by a senior React Native engineer.
+[![License](https://img.shields.io/badge/license-All_rights_reserved-orange.svg)](LICENSE)
 
 ---
 
 ## Why I Built This
 
 Reading comprehension is declining globally, yet most "speed reading" apps are snake oil — they measure how fast your eyes move without checking if you understood anything. **ReadFlow** is different: it measures both speed AND comprehension, then uses science-backed techniques to improve both.
-
-I built this to prove I can take a product from idea → shipped → scaled, making every architectural decision with offline-first, performance, and real-world usage in mind.
 
 ---
 
@@ -68,7 +60,7 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 
 ---
 
-## What Makes This Senior-Level
+## Engineering Highlights
 
 ### 🏗 Architecture
 - **Offline-first 3-tier caching** — Bundled content → AsyncStorage → Firestore, with graceful degradation at every level
