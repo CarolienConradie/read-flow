@@ -61,4 +61,30 @@ module.exports = {
   moduleNameMapper: {
     '@/(.*)': '<rootDir>/src/$1',
   },
+
+  // Without this, Jest only counts files some test already imports, so files
+  // with no tests at all are excluded from the denominator and the reported
+  // figure flatters itself — it read 59% while true coverage was 29%.
+  collectCoverageFrom: [
+    'src/**/*.{ts,tsx}',
+    '!src/**/__tests__/**',
+    '!src/**/*.d.ts',
+    // Presentational-only: a theme map, static copy and the dev-only gallery.
+    '!src/constants/theme.ts',
+    '!src/screens/ComponentGallery.tsx',
+  ],
+
+  // A ratchet, not a target — set just below the measured figures so it fails
+  // on regression rather than on noise. Raise it as coverage improves.
+  // Measured 2026-10-06: 34.65-34.8 stmts / 24.3 branches / 31.4 funcs / ~34.9
+  // lines. Figures vary slightly between runs, so leave a point of headroom.
+  // NOTE: only `npm run test:coverage` enforces this; CI runs plain `npm test`.
+  coverageThreshold: {
+    global: {
+      statements: 33,
+      branches: 23,
+      functions: 30,
+      lines: 33,
+    },
+  },
 };
