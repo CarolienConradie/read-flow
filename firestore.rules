@@ -5,10 +5,19 @@ service cloud.firestore {
 
     // Reading sessions — a user may only touch their own.
     match /sessions/{sessionId} {
-      allow read, update, delete: if request.auth != null
-                                  && request.auth.uid == resource.data.userId;
+      allow read, delete: if request.auth != null
+                          && request.auth.uid == resource.data.userId;
+
       allow create: if request.auth != null
                     && request.auth.uid == request.resource.data.userId;
+
+      // `update` must check the post-image too. Validating only
+      // resource.data (the existing doc) let the owner rewrite userId and
+      // hand the document to another account, injecting a forged session
+      // into that user's history where it feeds their averages and streak.
+      allow update: if request.auth != null
+                    && request.auth.uid == resource.data.userId
+                    && request.resource.data.userId == resource.data.userId;
     }
 
     // Passage library — readable by any signed-in user; never writable from the

@@ -78,3 +78,18 @@ jobs:
           name: web-bundle
           path: mobile/dist
           retention-days: 7
+
+      # deploy.yml ships firestore.rules to production, so these are security
+      # config with no compiler behind them. Tested here rather than in a
+      # second job, which would mean a second `npm ci`. The emulator is a JVM
+      # app; setup-java is near-free when the version is already on the image.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Firebase CLI
+        run: npm i -g firebase-tools@15
+
+      - name: Test Firestore rules
+        run: npm run test:rules
