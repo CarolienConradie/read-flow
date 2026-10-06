@@ -76,12 +76,19 @@ export default function ReadingScreen() {
 
   // Fade in passage and start session
   useEffect(() => {
+    let mounted = true;
     Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start(() => {
+      // Exiting during the fade already ran useTimer's unmount cleanup, so
+      // starting the timer here would create an interval nothing ever clears —
+      // it would tick for the life of the app, and setState on a dead component.
+      if (!mounted) return;
       sessionStartedAt.current = Date.now();
       startSession();
       start();
     });
     return () => {
+      mounted = false;
+      fadeAnim.stopAnimation();
       if (hideTimer.current) clearTimeout(hideTimer.current);
     };
     // Mount-only: start the timer and session exactly once.
