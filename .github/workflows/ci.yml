@@ -14,67 +14,64 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    name: Lint
+  verify:
+    # One job rather than four. The previous layout ran lint, typecheck, test
+    # and build as separate jobs, each paying a full `npm ci` (~90s) — four
+    # installs per run for one lockfile. Billable minutes are the sum of job
+    # durations, not wall clock, so sequencing in a single job trades a little
+    # latency for roughly a third of the minutes. These repos are private, so
+    # the 2,000 free minutes/month are a real budget.
+    name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run lint --workspace=mobile
-
-  typecheck:
-    name: Typecheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck --workspace=mobile
-
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm test --workspace=mobile
-
-  build:
-    name: Build web
-    runs-on: ubuntu-latest
-    needs: [lint, typecheck, test]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: package-lock.json
+
       - run: npm ci
-      - name: Build web bundle
-        run: npm run build:web --workspace=mobile
+
+      # Turborepo's local cache. No remote cache (that needs a paid Vercel
+      # account); this is the free local-cache-in-CI approach. Keyed on the SHA
+      # so each run writes a fresh entry, falling back to the most recent one.
+      - name: Restore Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+
+      # Each of these now covers every workspace, not just mobile. typecheck
+      # reaches mobile, functions, docs-site and packages/shared; build reaches
+      # mobile, functions and docs-site. docs-site was previously never built
+      # in CI at all and could rot silently.
+      - run: npm run lint
+
+      - run: npm run typecheck
+
+      - name: Test with coverage
+        run: npm test --workspace=mobile -- --coverage --coverageReporters=text-summary
+        # Enforces the coverageThreshold in mobile/jest.config.js, which
+        # plain `npm test` does not.
+
+      - name: Build all workspaces
+        run: npm run build
         env:
-          # Firebase config is public (Expo public env). Not secrets — placeholders keep the build reproducible for PRs from forks.
+          # Firebase web config is public by design (it ships in the client
+          # bundle). Placeholders keep the build reproducible for fork PRs,
+          # which cannot read secrets.
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY || 'ci-placeholder' }}
           EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'ci.example.com' }}
           EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'ci-project' }}
           EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || 'ci-bucket' }}
           EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '0' }}
           EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID || 'ci-app' }}
+
       - name: Upload web bundle
         uses: actions/upload-artifact@v4
         with:

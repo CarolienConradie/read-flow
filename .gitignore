@@ -34,3 +34,4 @@ serviceAccount.json
 # Turborepo local cache
 .turbo/
 **/.turbo/
+*.tsbuildinfo
