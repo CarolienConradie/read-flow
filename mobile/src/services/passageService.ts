@@ -3,6 +3,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { Passage, Question } from '../types';
 import { SAMPLE_PASSAGES, SAMPLE_QUESTIONS } from '../constants/passages';
+import { logger } from '../utils/logger';
 
 // Phase 3: content moved out of the app bundle into Firestore.
 // Strategy (offline-first, never throws):
@@ -55,13 +56,15 @@ export async function loadPassages(): Promise<PassageLibrary> {
 
       try {
         await AsyncStorage.setItem(PASSAGES_CACHE_KEY, JSON.stringify(library));
-      } catch {
-        // cache write is best-effort
+      } catch (err) {
+        logger.warn('[passages] cache write failed (best-effort)', err);
       }
       return library;
     }
-  } catch {
-    // Firestore unavailable (offline / not yet configured) — fall through.
+  } catch (err) {
+    // Offline, unauthenticated, or a missing index — all land here, and all
+    // look identical to the user. Log so monitoring can tell them apart.
+    logger.warn('[passages] Firestore load failed — falling back to cache/bundle', err);
   }
 
   // 2. AsyncStorage cache
@@ -71,8 +74,8 @@ export async function loadPassages(): Promise<PassageLibrary> {
       const cached = JSON.parse(raw) as PassageLibrary;
       if (cached.passages?.length) return cached;
     }
-  } catch {
-    // ignore — fall through to bundle
+  } catch (err) {
+    logger.warn('[passages] cache read failed — falling back to bundle', err);
   }
 
   // 3. Bundled fallback

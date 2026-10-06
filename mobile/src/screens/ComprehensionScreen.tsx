@@ -15,6 +15,7 @@ import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { buildSessionResult } from '../utils/scoring';
 import { ProgressBar } from '../components/common';
 import { explainQuestion } from '../services/aiService';
+import { logger } from '../utils/logger';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 type Route = RouteProp<SessionStackParamList, 'Comprehension'>;
@@ -47,7 +48,8 @@ export default function ComprehensionScreen() {
         answers[q.id]
       );
       setExplanations((prev) => ({ ...prev, [q.id]: result }));
-    } catch {
+    } catch (err) {
+      logger.error('[ai] explainQuestion failed', err);
       setExplanations((prev) => ({
         ...prev,
         [q.id]: { explanation: 'Could not load explanation. Please try again.', concept: 'reading comprehension' },

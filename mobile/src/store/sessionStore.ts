@@ -8,6 +8,7 @@ import {
 } from '../types';
 import { SAMPLE_PASSAGES, SAMPLE_QUESTIONS } from '../constants/passages';
 import { loadPassages as loadPassagesFromSource } from '../services/passageService';
+import { logger } from '../utils/logger';
 
 const AUTO_SAVE_KEY = '@readflow_session_draft';
 
@@ -183,8 +184,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
         AUTO_SAVE_KEY,
         JSON.stringify({ passageId: currentPassage.id, elapsed, scrollProgress, savedAt: Date.now() })
       );
-    } catch {
-      // non-critical — silently ignore
+    } catch (err) {
+      logger.debug('[session] autosave write failed', err);
     }
   },
 
