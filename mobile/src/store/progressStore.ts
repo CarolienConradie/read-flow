@@ -15,6 +15,7 @@ import {
 import { db } from '../config/firebase';
 import { ProgressState, ReadingSession, SessionResult, UserStats } from '../types';
 import { calculateEffectiveWpm, bestGradeOf } from '../utils/scoring';
+import { calculateStreak } from '../utils/streak';
 import { logger } from '../utils/logger';
 import { DEMO_USER_ID } from '../utils/demoSeed';
 
@@ -120,6 +121,9 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
         : result.adjustedScore,
       bestWpm: Math.max(prev.bestWpm, result.wpm),
       bestGrade: bestGradeOf(prev.bestGrade, result.grade),
+      // Derived from the sessions themselves, not carried over from `prev`:
+      // `...prev` never recomputed it, so the streak stayed 0 forever.
+      streak: calculateStreak(updated),
     };
 
     set({ sessions: updated, stats: fresh });
@@ -233,7 +237,14 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       logger.warn('[progress] Firestore sync failed — showing cached data', err);
     }
 
-    set({ isLoading: false });
+    // Recompute the streak from whatever sessions we ended up with (cache or
+    // server). The authoritative rollup at stats/{userId} is written by a
+    // Cloud Function that is not deployed, so its streak field is never
+    // present and cannot be relied on.
+    set((state) => ({
+      stats: { ...state.stats, streak: calculateStreak(state.sessions) },
+      isLoading: false,
+    }));
   },
 
   getStats: () => get().stats,
