@@ -30,3 +30,7 @@ serviceAccount.json
 
 # AI tool configs
 .claude/
+
+# Turborepo local cache
+.turbo/
+**/.turbo/

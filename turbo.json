@@ -1,31 +1,38 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": ["**/.env.*local"],
-  "pipeline": {
+  "globalDependencies": [
+    "**/.env.*local"
+  ],
+  "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "lib/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "lib/**"
+      ]
     },
     "test": {
-      "dependsOn": ["build"],
-      "outputs": []
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "coverage/**"
+      ]
     },
     "lint": {
       "outputs": []
     },
     "typecheck": {
+      "dependsOn": [
+        "^build"
+      ],
       "outputs": []
     },
     "clean": {
       "cache": false
-    },
-    "mobile#build": {
-      "dependsOn": [],
-      "outputs": ["dist/**"]
-    },
-    "functions#build": {
-      "dependsOn": [],
-      "outputs": ["lib/**"]
     }
   }
 }
