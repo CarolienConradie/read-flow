@@ -17,7 +17,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "clean": "turbo run clean",
-    "test:rules": "firebase emulators:exec --only firestore --project readflow-rules-test \"node --test firestore-tests/rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project readflow-rules-test \"node --test firestore-tests/rules.test.mjs firestore-tests/indexes.test.mjs\""
   },
   "devDependencies": {
     "@babel/runtime": "^8.0.0",
