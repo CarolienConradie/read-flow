@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { ProgressState, ReadingSession, SessionResult, UserStats } from '../types';
-import { calculateEffectiveWpm } from '../utils/scoring';
+import { calculateEffectiveWpm, bestGradeOf } from '../utils/scoring';
 import { logger } from '../utils/logger';
 import { DEMO_USER_ID } from '../utils/demoSeed';
 
@@ -119,7 +119,7 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
         ? Math.round((prev.averageAdjustedScore * n + result.adjustedScore) / (n + 1))
         : result.adjustedScore,
       bestWpm: Math.max(prev.bestWpm, result.wpm),
-      bestGrade: prev.bestGrade === '—' ? result.grade : result.grade < prev.bestGrade ? result.grade : prev.bestGrade,
+      bestGrade: bestGradeOf(prev.bestGrade, result.grade),
     };
 
     set({ sessions: updated, stats: fresh });

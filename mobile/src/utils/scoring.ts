@@ -139,6 +139,30 @@ export function calculateGrade(adjustedScore: number): string {
   return 'F';
 }
 
+/** Grades best to worst. S is the top grade, so they do NOT sort as strings. */
+export const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'F'] as const;
+
+/** Rank of a grade; unknown or placeholder values rank worse than every grade. */
+function gradeRank(grade: string): number {
+  const i = (GRADE_ORDER as readonly string[]).indexOf(grade);
+  return i === -1 ? GRADE_ORDER.length : i;
+}
+
+/**
+ * Whether `grade` beats `against`.
+ *
+ * Comparing grades as strings puts 'A' before 'S' (65 < 83), which made an A
+ * look better than an S and quietly demoted a user's personal best.
+ */
+export function isBetterGrade(grade: string, against: string): boolean {
+  return gradeRank(grade) < gradeRank(against);
+}
+
+/** The better of a stored best grade and a new one. */
+export function bestGradeOf(current: string, candidate: string): string {
+  return isBetterGrade(candidate, current) ? candidate : current;
+}
+
 export function getGradeColor(grade: string): string {
   const colors: Record<string, string> = {
     S: '#7C3AED',
