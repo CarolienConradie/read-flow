@@ -9,6 +9,7 @@ import {
   Platform,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { logger } from '../utils/logger';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +21,14 @@ import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useSessionStore } from '../store';
 import { ProgressBar } from '../components/common';
 import { useTimer } from '../hooks/useTimer';
-import { formatTimeClock, isSkimSpeed, buildSessionResult } from '../utils/scoring';
+import {
+  formatTimeClock,
+  isSkimSpeed,
+  buildSessionResult,
+  canCompleteReading,
+  readingProgress,
+  hasReachedEnd,
+} from '../utils/scoring';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 type Route = RouteProp<SessionStackParamList, 'Reading'>;
@@ -57,6 +65,14 @@ export default function ReadingScreen() {
   const timeToFirstScrollMs = useRef(0);   // captured once, on the first real scroll
   const regressionsRef      = useRef(0);   // count of meaningful scroll-backs (re-reading)
   const lastProgressRef     = useRef(0);   // last scroll progress, to detect backward moves
+
+  // ── Scroll geometry ──
+  // Tracked from onLayout / onContentSizeChange as well as onScroll, because a
+  // passage that fits the viewport is never scrolled and so emits no scroll
+  // event at all (RF-02). Without these, the reader could never finish.
+  const viewportHeight = useRef(0);
+  const contentHeight  = useRef(0);
+  const endReachedRef  = useRef(false);  // guards the one-shot celebration haptic
 
   // Fade in passage and start session
   useEffect(() => {
@@ -132,7 +148,39 @@ export default function ReadingScreen() {
     }).start();
   }, [showFontPanel, fontPanelOpacity]);
 
+  /** Record progress, and latch `reachedEnd` the first time it crosses. */
+  const markProgress = useCallback((progress: number, celebrate: boolean) => {
+    setScrollProgress(progress);
+    if (!canCompleteReading(progress) || endReachedRef.current) return;
+    endReachedRef.current = true;
+    setReachedEnd(true);
+    if (celebrate) {
+      try { notifySuccess(); } catch (err) { logger.debug('haptics failed', err); }
+    }
+  }, []);
+
+  /**
+   * A passage that fits the viewport is already fully read. At offset 0 this is
+   * only true for non-scrollable content; scrollable content stays at 0 and is
+   * driven by onScroll instead.
+   */
+  const recheckFit = useCallback(() => {
+    if (!hasReachedEnd(contentHeight.current, viewportHeight.current, 0)) return;
+    markProgress(1, false); // no scrolling happened, so no celebration haptic
+  }, [markProgress]);
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    viewportHeight.current = e.nativeEvent.layout.height;
+    recheckFit();
+  };
+
+  const handleContentSizeChange = (_w: number, h: number) => {
+    contentHeight.current = h;
+    recheckFit();
+  };
+
   const handleFinished = async () => {
+    if (!reachedEnd) return;
     try { await impactMedium(); } catch {}
     const timeTaken = stop();
     endSession();
@@ -170,25 +218,26 @@ export default function ReadingScreen() {
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const maxScroll = contentSize.height - layoutMeasurement.height;
-    if (maxScroll <= 0) return;
-    const clamped = Math.min(Math.max(contentOffset.y / maxScroll, 0), 1);
+    contentHeight.current  = contentSize.height;
+    viewportHeight.current = layoutMeasurement.height;
+
+    const progress = readingProgress(
+      contentSize.height,
+      layoutMeasurement.height,
+      contentOffset.y,
+    );
 
     // Telemetry: time from session start to first real scroll
-    if (timeToFirstScrollMs.current === 0 && clamped > 0.01 && sessionStartedAt.current > 0) {
+    if (timeToFirstScrollMs.current === 0 && progress > 0.01 && sessionStartedAt.current > 0) {
       timeToFirstScrollMs.current = Date.now() - sessionStartedAt.current;
     }
     // Telemetry: count meaningful scroll-backs (a positive signal of careful reading)
-    if (clamped < lastProgressRef.current - 0.03) {
+    if (progress < lastProgressRef.current - 0.03) {
       regressionsRef.current += 1;
     }
-    lastProgressRef.current = clamped;
+    lastProgressRef.current = progress;
 
-    setScrollProgress(clamped);
-    if (clamped >= 0.95 && !reachedEnd) {
-      setReachedEnd(true);
-      try { notifySuccess(); } catch (err) { logger.debug('haptics failed', err); }
-    }
+    markProgress(progress, true);
   };
 
   const diffColor = passage.difficultyLevel === 'advanced'
@@ -268,6 +317,8 @@ export default function ReadingScreen() {
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={handleScroll}
+        onLayout={handleLayout}
+        onContentSizeChange={handleContentSizeChange}
         scrollEnabled={!isPaused}
         testID="reading-scroll"
       >
@@ -304,6 +355,7 @@ export default function ReadingScreen() {
         <TouchableOpacity
           style={[styles.finishBtn, !reachedEnd && styles.finishBtnDim]}
           onPress={handleFinished}
+          disabled={!reachedEnd}
           activeOpacity={0.85}
           testID="finish-reading-button"
         >

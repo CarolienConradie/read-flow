@@ -64,6 +64,45 @@ export function isSkimSpeed(wordCount: number, timeTaken: number): boolean {
   return calculateWpm(wordCount, timeTaken) >= SKIM_SPEED_WPM;
 }
 
+/**
+ * How far through the passage the reader has scrolled, 0–1.
+ *
+ * Content that fits the viewport counts as fully read: there is nothing to
+ * scroll, so a real ScrollView emits no scroll event at all. Treating that as
+ * 0% would leave the reader unable to finish the session.
+ */
+export function readingProgress(
+  contentHeight: number,
+  viewportHeight: number,
+  scrollOffsetY: number,
+): number {
+  // Before the first layout pass we know nothing — don't claim progress.
+  if (contentHeight <= 0 || viewportHeight <= 0) return 0;
+
+  const maxScroll = contentHeight - viewportHeight;
+  if (maxScroll <= 0) return 1; // all of it is already on screen
+
+  return Math.min(Math.max(scrollOffsetY / maxScroll, 0), 1);
+}
+
+/** Progress past which the passage counts as read to the end. */
+export const READING_END_THRESHOLD = 0.95;
+
+/** A session may only be completed once the reader has reached the end. */
+export function canCompleteReading(scrollProgress: number): boolean {
+  return scrollProgress >= READING_END_THRESHOLD;
+}
+
+/** Whether the current scroll position counts as having reached the end. */
+export function hasReachedEnd(
+  contentHeight: number,
+  viewportHeight: number,
+  scrollOffsetY: number,
+): boolean {
+  if (contentHeight <= 0 || viewportHeight <= 0) return false;
+  return canCompleteReading(readingProgress(contentHeight, viewportHeight, scrollOffsetY));
+}
+
 /** Whether a session's wpm is trustworthy enough to include in speed averages. */
 export function countsForSpeed(validity: SessionValidity | undefined): boolean {
   const v = validity ?? 'valid';
