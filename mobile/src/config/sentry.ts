@@ -1,12 +1,10 @@
+import { loadSentryClient } from './sentryClient';
+import type { SentryClient, SeverityLevel } from './sentryTypes';
+
+export type { SeverityLevel };
+
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
 const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
-
-type SeverityLevel = 'fatal' | 'error' | 'warning' | 'log' | 'info' | 'debug';
-
-type SentryClient = {
-  captureException: (e: unknown, opts?: { extra?: Record<string, unknown> }) => void;
-  captureMessage: (m: string, level?: SeverityLevel) => void;
-};
 
 let sentry: SentryClient | null = null;
 
@@ -31,20 +29,12 @@ export async function initSentry(): Promise<void> {
   }
 
   try {
-    const Sentry = await import('@sentry/react-native');
-    Sentry.init({
-      dsn: SENTRY_DSN,
-      environment: 'production',
-      tracesSampleRate: 0.2,
-      enableAutoPerformanceTracing: true,
-      attachStacktrace: true,
-    });
-    sentry = {
-      captureException: (e, opts) => Sentry.captureException(e, opts),
-      captureMessage: (m, level) => Sentry.captureMessage(m, level),
-    };
-  } catch {
-    // Sentry native module not available
+    // Platform-specific: @sentry/browser on web, @sentry/react-native on
+    // native. Resolved by Metro, so the web bundle never carries the ~1.5 MB
+    // native SDK.
+    sentry = await loadSentryClient(SENTRY_DSN);
+  } catch (err) {
+    console.warn('[sentry] failed to initialise — crash reporting is OFF', err);
   }
 }
 
