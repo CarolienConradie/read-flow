@@ -1,88 +1,38 @@
-export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced';
-export type PassageCategory = 'science' | 'psychology' | 'lifestyle' | 'general';
+// Domain types live in @readflow/shared, because the Cloud Functions read and
+// write the same Firestore documents the client does — sessions, stats,
+// passages, questions. Keeping one definition means the two cannot drift.
+// They were previously duplicated here verbatim, and the difficulty union a
+// third time inside functions/src/index.ts.
+//
+// Re-exported rather than imported-and-forwarded so every existing
+// `from '../types'` import keeps working. These are types only, so the import
+// is erased at compile time and adds nothing at runtime.
+export type {
+  DifficultyLevel,
+  PassageCategory,
+  SessionValidity,
+  ReadingTelemetry,
+  User,
+  Passage,
+  Question,
+  ReadingSession,
+  SessionResult,
+  UserStats,
+} from '@readflow/shared';
 
-/** Trust classification for a session's measured reading speed. */
-export type SessionValidity = 'valid' | 'too_fast' | 'too_slow' | 'low_comprehension';
+import type {
+  DifficultyLevel,
+  PassageCategory,
+  Question,
+  Passage,
+  SessionResult,
+  UserStats,
+  ReadingSession,
+  ReadingTelemetry,
+  User,
+} from '@readflow/shared';
 
-/** Reading-quality signals captured during a session (not just total elapsed time). */
-export interface ReadingTelemetry {
-  regressions: number;          // scroll-backs — a signal of careful (re)reading
-  timeToFirstScrollMs: number;  // how long before the reader started moving through the text
-}
-
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  createdAt: string;
-}
-
-export interface Passage {
-  id: string;
-  title: string;
-  text: string;
-  wordCount: number;
-  difficultyLevel: DifficultyLevel;
-  topic: string;
-  category: PassageCategory;
-  estimatedMinutes: number;
-}
-
-export interface Question {
-  id: string;
-  passageId: string;
-  question: string;
-  options: string[];
-  correctAnswer: number;
-}
-
-export interface ReadingSession {
-  id: string;
-  userId: string;
-  passageId: string;
-  wpm: number;
-  comprehensionScore: number;
-  timeTaken: number;
-  difficultyLevel: DifficultyLevel;
-  adjustedScore: number;
-  grade: string;
-  createdAt: string;
-  // Phase 1 metric-integrity fields — optional for backward-compat with legacy records
-  effectiveWpm?: number;
-  validity?: SessionValidity;
-  regressions?: number;
-  timeToFirstScrollMs?: number;
-  passage?: Passage;
-}
-
-export interface SessionResult {
-  wpm: number;
-  effectiveWpm: number;          // wpm × comprehension — the honest headline metric
-  comprehensionScore: number;
-  timeTaken: number;
-  correctAnswers: number;
-  totalQuestions: number;
-  passageWordCount: number;
-  difficultyLevel: DifficultyLevel;
-  adjustedScore: number;
-  grade: string;
-  validity: SessionValidity;
-  regressions: number;
-  timeToFirstScrollMs: number;
-}
-
-export interface UserStats {
-  averageWpm: number;
-  averageEffectiveWpm: number;
-  averageComprehension: number;
-  averageAdjustedScore: number;
-  streak: number;
-  totalSessions: number;
-  lastSessionWpm: number;
-  lastSessionDate: string | null;
-  bestWpm: number;
-  bestGrade: string;
-}
+// ── Mobile-only: UI state and navigation ────────────────────────────────────
 
 export interface SessionFilters {
   difficulty: DifficultyLevel | 'any';
