@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 // Derived from the library rather than imported from react-test-renderer,
 // which ships no type declarations.
@@ -95,5 +96,38 @@ describe('ReadingScreen end detection', () => {
     });
 
     expect(isDisabled(getByTestId('finish-reading-button'))).toBe(false);
+  });
+
+  // RF-23: these controls are glyph-only (✕, ▶, Aa). Without labels a screen
+  // reader announces "multiplication x" and "black right-pointing triangle",
+  // and the full-screen tap target reads as a giant unlabelled button.
+  describe('accessibility', () => {
+    it('labels the finish button, and says why it is unavailable', async () => {
+      const { getByTestId } = await render(<ReadingScreen />);
+      const btn = getByTestId('finish-reading-button');
+      expect(btn.props.accessibilityRole).toBe('button');
+      expect(String(btn.props.accessibilityLabel)).toMatch(/read to the end/i);
+
+      await measure(getByTestId('reading-scroll'), 900, 800);
+      expect(String(getByTestId('finish-reading-button').props.accessibilityLabel))
+        .toMatch(/finished reading/i);
+    });
+
+    it('gives every interactive control a non-glyph name', async () => {
+      const { getByLabelText } = await render(<ReadingScreen />);
+      expect(getByLabelText('Exit reading session')).toBeTruthy();
+      expect(getByLabelText(/Reading for .*\. Pause/)).toBeTruthy();
+      expect(getByLabelText('Text size')).toBeTruthy();
+      expect(getByLabelText('Text size 1 of 4')).toBeTruthy();
+    });
+
+    it('meets the 44pt minimum touch target on the icon buttons', async () => {
+      const { getByLabelText } = await render(<ReadingScreen />);
+      for (const name of ['Exit reading session', 'Text size']) {
+        const style = StyleSheet.flatten(getByLabelText(name).props.style);
+        expect(style.width).toBeGreaterThanOrEqual(44);
+        expect(style.height).toBeGreaterThanOrEqual(44);
+      }
+    });
   });
 });
