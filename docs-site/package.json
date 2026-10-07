@@ -8,10 +8,11 @@
     "sync:tokens": "node scripts/sync-theme.mjs",
     "predev": "npm run sync:tokens",
     "prebuild": "npm run sync:tokens",
+    "pretypecheck": "npm run sync:tokens",
     "dev": "next dev -p 4000",
     "build": "next build",
-    "start": "next start -p 4000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "start": "next start -p 4000"
   },
   "dependencies": {
     "next": "^14.2.5",

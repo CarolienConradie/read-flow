@@ -63,9 +63,9 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 ## Engineering Highlights
 
 ### 🏗 Architecture
-- **Offline-first 3-tier caching** — Bundled content → AsyncStorage → Firestore, with graceful degradation at every level
-- **SM-2 spaced repetition** — The same algorithm powering Anki, adapted for reading comprehension review
-- **Precomputed analytics** — an `onSessionWritten` trigger keeps one `stats/{userId}` rollup so the client never aggregates; until the functions are deployed, the client keeps an incremental local estimate
+- **Offline-first 3-tier caching** — Firestore → AsyncStorage → bundled content, with graceful degradation at every level
+- **Simplified SM-2 spaced repetition** — SM-2's easiness factor and interval growth (start 2.5, floor 1.3), with a binary correct/incorrect grade rather than the 0–5 quality scale, a 3-day second interval rather than 6, and an ease ceiling of 2.8
+- **Precomputed analytics** — an `onSessionWritten` trigger keeps one `stats/{userId}` rollup so the client never aggregates. The functions are not deployed, so that document does not exist today and the client derives stats itself: averages incrementally, and streaks from the sessions it holds (which caps an observable streak at the most recent page of sessions)
 - **AI service layer** — Cloud Functions hold the Anthropic key server-side (never ships in the bundle), with JSON Schema structured output for guaranteed-valid responses
 
 ### 🔬 Science-Backed Scoring
@@ -84,7 +84,7 @@ All three call the Cloud Functions, which are written and built in CI but not de
 - **EAS Build** — development, preview and production profiles; Android internal-track submission is configured, iOS submission still has placeholder Apple IDs
 - **Dark mode** — system preference + manual override
 - **Haptic feedback** — comprehensive throughout (selection, navigation, completion)
-- **Daily goal + streak system** — with motivational messages and milestone celebrations
+- **Daily goal + streak system** — streaks computed client-side from local calendar days, with motivational messages and milestone celebrations
 - **CI/CD** — GitHub Actions with Firebase deploy (hosting + Firestore rules; Cloud Functions deploy separately — see [Deploy Cloud Functions](#deploy-cloud-functions)), preview deploys for PRs
 - **ESLint 9 flat config** — TypeScript 5.7 strict mode throughout
 
@@ -102,9 +102,9 @@ All three call the Cloud Functions, which are written and built in CI but not de
 | **AI** | Claude (via Cloud Functions + @anthropic-ai/sdk) |
 | **Offline** | AsyncStorage (3-tier caching) |
 | **Charts** | react-native-svg |
-| **CI/CD** | GitHub Actions (lint · typecheck · test · web build) + Firebase deploy |
+| **CI/CD** | GitHub Actions (lint · typecheck · test+coverage · build · Firestore rules) across all 4 workspaces, Turborepo-cached + Firebase deploy |
 | **Crash Reporting** | Sentry (wired in; no DSN set yet) |
-| **Testing** | Jest + @testing-library/react-native (148 tests) |
+| **Testing** | Jest + @testing-library/react-native (198 tests, 26 suites) · Firestore rules tests on the emulator (17) |
 
 ---
 
@@ -114,7 +114,7 @@ All three call the Cloud Functions, which are written and built in CI but not de
 |--------|-------------|
 | **Splash** | Animated logo, restores Firebase auth session |
 | **Onboarding** | 3-slide carousel (first launch) |
-| **Login / Signup** | Email/password; Google Sign-In on iOS and Android |
+| **Login / Signup** | Email/password; Google Sign-In on iOS (Android needs `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, not yet configured) |
 | **Forgot Password** | Firebase reset email flow |
 | **Home Dashboard** | Daily goal ring, streak, AI weekly review (needs the functions), stats, recent sessions |
 | **Session Setup** | Difficulty/category filters, AI passage generation (needs the functions) |
@@ -122,7 +122,7 @@ All three call the Cloud Functions, which are written and built in CI but not de
 | **Comprehension** | Multi-choice quiz with AI "Explain this" feature |
 | **Results** | Animated grade circle, WPM/comprehension breakdown, coaching |
 | **Analytics** | WPM trend, comprehension bar chart, consistency heatmap |
-| **Profile** | Dark mode (system or manual), daily reminder setting, goal settings, stats — the reminder is saved but won't fire until `expo-notifications` is installed |
+| **Profile** | Dark mode (system or manual), daily reminder setting, goal settings, stats — **the reminder cannot fire**: `expo-notifications` is not installed, and on the web PWA (the only deployed target) it has no scheduled-local-notification support regardless. The UI currently still reports a reminder as set |
 | **Review Session** | SM-2 spaced repetition card review |
 
 ---
@@ -132,9 +132,13 @@ All three call the Cloud Functions, which are written and built in CI but not de
 ```
 Effective WPM  = WPM × (Comprehension / 100)
 Adjusted Score = (0.4 × min(WPM / 350, 1) + 0.6 × Comprehension / 100) × 100
-                 × difficulty (beginner 1.0 · intermediate 1.25 · advanced 1.5), capped at 150
+                 × difficulty (beginner 1.0 · intermediate 1.25 · advanced 1.5)
 
 Grades (adjusted score): S ≥ 110 · A ≥ 85 · B ≥ 70 · C ≥ 55 · D ≥ 40 · F < 40
+
+The composite maxes out at 100 before the difficulty multiplier, so the
+ceiling is 150 (advanced, perfect) and S is only reachable above beginner:
+a flawless beginner session scores 100, which is an A.
 
 WPM Benchmarks: <150 Building | 150-238 Below Avg | 238-350 Average | 350-500 Fast | 500+ Speed Reader
 ```
@@ -188,7 +192,7 @@ read-flow/
 │       └── utils/           # Scoring, analytics, haptics, etc.
 ├── functions/               # Cloud Functions (Node.js 22)
 │   └── src/index.ts         # generatePassage, explainQuestion, etc.
-├── packages/shared/         # Code shared between workspaces
+├── packages/shared/         # Domain types shared by mobile + functions
 ├── docs-site/               # Next.js + Nextra documentation site
 ├── scripts/                 # Content seeding
 ├── docs/
@@ -199,7 +203,9 @@ read-flow/
 │   │   ├── 0004-firebase-over-self-hosted.md
 │   │   └── 0005-typescript-monorepo-structure.md
 │   └── BACKEND_SETUP.md     # Firebase deployment runbook
-└── firestore.rules          # Security rules
+├── firestore.rules          # Security rules
+├── firestore.indexes.json   # Composite indexes (deployed with the rules)
+└── firestore-tests/         # Rules + index tests (node --test, emulator)
 ```
 
 ---
@@ -218,13 +224,23 @@ Every major architectural decision is documented with context, options considere
 
 ## Tests
 
-**148 tests, 21 test suites** — covering stores, utilities, services, hooks, and components.
+**198 tests, 26 suites** covering stores, utilities, services, hooks, components and
+screens, plus **17 Firestore rules and index tests** against the local emulator.
+
+Coverage is 35.8% of statements / 25.4% of branches across all of `src`
+(`collectCoverageFrom` counts untested files, so the figure is not flattered by
+excluding them). A `coverageThreshold` ratchet fails the build on regression.
+Screens and charts are the thin areas.
 
 ```bash
+# from the repo root — these run across every workspace
+npm run lint
+npm run typecheck
+npm test
+npm run test:rules      # Firestore rules; needs Java for the emulator
+
 cd mobile
-npm test              # Run all tests
-npm run test:coverage # Coverage report
-npm run lint          # ESLint 9 flat config
+npm run test:coverage   # coverage report + threshold
 ```
 
 ---
