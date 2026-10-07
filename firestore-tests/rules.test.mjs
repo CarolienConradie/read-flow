@@ -30,6 +30,7 @@ let alice;
 let bob;
 let anon;
 
+/** Exactly the 13 fields progressStore.saveSession writes. */
 const ALICE_SESSION = {
   userId: 'alice',
   passageId: 'p1',
@@ -43,7 +44,11 @@ const ALICE_SESSION = {
   validity: 'valid',
   regressions: 2,
   timeToFirstScrollMs: 1200,
+  createdAt: new Date(),
 };
+
+/** A session with one field replaced or added. */
+const withField = (over) => ({ ...ALICE_SESSION, ...over });
 
 before(async () => {
   env = await initializeTestEnvironment({
@@ -108,6 +113,81 @@ describe('sessions — ownership', () => {
   test('the owner may still update their own session in place', async () => {
     await seed('sessions/s_update', ALICE_SESSION);
     await assertSucceeds(updateDoc(doc(alice, 'sessions/s_update'), { wpm: 310 }));
+  });
+
+  test('an update cannot smuggle in an invalid value', async () => {
+    await seed('sessions/s_update2', ALICE_SESSION);
+    await assertFails(updateDoc(doc(alice, 'sessions/s_update2'), { comprehensionScore: 500 }));
+  });
+});
+
+// RF-16. Scoring is entirely client-side, so the rules were the only place a
+// forged number could be stopped — and they checked nothing but ownership. A
+// signed-in user could write wpm: 999999, grade: 'S' and arbitrary extra keys.
+describe('sessions — field validation', () => {
+  test('a complete, well-formed session is accepted', async () => {
+    await assertSucceeds(setDoc(doc(alice, 'sessions/v_ok'), ALICE_SESSION));
+  });
+
+  test('a session missing a required field is rejected', async () => {
+    const { grade, ...incomplete } = ALICE_SESSION;
+    await assertFails(setDoc(doc(alice, 'sessions/v_missing'), incomplete));
+  });
+
+  test('unknown extra fields are rejected', async () => {
+    await assertFails(
+      setDoc(doc(alice, 'sessions/v_extra'), withField({ isAdmin: true })),
+    );
+  });
+
+  test('comprehension above 100 is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_comp'), withField({ comprehensionScore: 101 })));
+  });
+
+  test('negative comprehension is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_negcomp'), withField({ comprehensionScore: -1 })));
+  });
+
+  test('an adjusted score above the 150 ceiling is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_adj'), withField({ adjustedScore: 99999 })));
+  });
+
+  test('an absurd wpm is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_wpm'), withField({ wpm: 999999 })));
+  });
+
+  test('a wpm that is high but physically reachable is accepted', async () => {
+    // 244 words finished in one second is ~14,600 wpm. The validity
+    // classifier's job is to call that a skim; the rules must still store it.
+    await assertSucceeds(
+      setDoc(doc(alice, 'sessions/v_fast'), withField({ wpm: 14640, validity: 'too_fast' })),
+    );
+  });
+
+  test('an unknown grade is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_grade'), withField({ grade: 'A+' })));
+  });
+
+  test('an unknown validity is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_validity'), withField({ validity: 'perfect' })));
+  });
+
+  test('an unknown difficulty is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_diff'), withField({ difficultyLevel: 'godlike' })));
+  });
+
+  test('a wrongly-typed field is rejected', async () => {
+    await assertFails(setDoc(doc(alice, 'sessions/v_type'), withField({ wpm: '300' })));
+  });
+
+  test('a future-dated session is rejected', async () => {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await assertFails(setDoc(doc(alice, 'sessions/v_future'), withField({ createdAt: tomorrow })));
+  });
+
+  test('a session queued offline and flushed later is still accepted', async () => {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await assertSucceeds(setDoc(doc(alice, 'sessions/v_past'), withField({ createdAt: yesterday })));
   });
 });
 
