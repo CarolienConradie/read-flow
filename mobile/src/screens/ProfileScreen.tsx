@@ -18,6 +18,7 @@ import { WPM_BENCHMARKS } from '../constants';
 import {
   requestNotificationPermission,
   scheduleDailyReminder,
+  areRemindersAvailable,
   cancelDailyReminder,
   formatReminderTime,
 } from '../utils/notifications';
@@ -118,6 +119,9 @@ export default function ProfileScreen() {
   const { darkMode, setDarkMode } = usePreferencesStore();
 
   const [reminderOn, setReminderOn] = useState(goal.reminderEnabled);
+  // Reminders need the optional native module and a platform that can schedule
+  // local notifications — neither is true on the deployed web build.
+  const [remindersAvailable, setRemindersAvailable] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
 
   useEffect(() => {
@@ -126,6 +130,11 @@ export default function ProfileScreen() {
   }, [user?.id, loadProgress, loadGoal]);
 
   useEffect(() => { setReminderOn(goal.reminderEnabled); }, [goal.reminderEnabled]);
+  useEffect(() => {
+    let active = true;
+    areRemindersAvailable().then((ok) => { if (active) setRemindersAvailable(ok); });
+    return () => { active = false; };
+  }, []);
 
   const handleLogout = async () => {
     Alert.alert('Sign Out', 'Are you sure?', [
@@ -135,6 +144,7 @@ export default function ProfileScreen() {
   };
 
   const handleReminderToggle = async (value: boolean) => {
+    if (!remindersAvailable) return; // the switch is disabled; belt and braces
     if (value) {
       const granted = await requestNotificationPermission();
       if (!granted) {
@@ -273,20 +283,30 @@ export default function ProfileScreen() {
             <View>
               <Text style={styles.sectionTitle}>Daily Reminder</Text>
               <Text style={styles.reminderSub}>
-                {goal.reminderEnabled
-                  ? `Reminder set for ${formatReminderTime(goal.reminderHour, goal.reminderMinute)}`
-                  : 'Off'}
+                {!remindersAvailable
+                  ? 'Not available in this build'
+                  : goal.reminderEnabled
+                    ? `Reminder set for ${formatReminderTime(goal.reminderHour, goal.reminderMinute)}`
+                    : 'Off'}
               </Text>
             </View>
             <Switch
-              value={reminderOn}
+              value={remindersAvailable && reminderOn}
               onValueChange={handleReminderToggle}
+              disabled={!remindersAvailable}
               trackColor={{ false: Colors.border, true: Colors.accent }}
               thumbColor={Colors.surface}
             />
           </View>
 
-          {reminderOn && (
+          {!remindersAvailable && (
+            <Text style={styles.reminderUnavailable}>
+              Daily reminders need the mobile app. The web version can&apos;t schedule
+              notifications.
+            </Text>
+          )}
+
+          {remindersAvailable && reminderOn && (
             <View style={styles.timePickerSection}>
               <Text style={styles.timePickerLabel}>Reminder time</Text>
               <TimeSelector
@@ -391,6 +411,12 @@ const styles = StyleSheet.create({
   goalTarget: { fontSize: Typography.fontSizes.xl, fontWeight: Typography.fontWeights.bold, color: Colors.text, minWidth: 28, textAlign: 'center' },
 
   reminderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  reminderUnavailable: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.textTertiary,
+    marginTop: Spacing.sm,
+    lineHeight: 18,
+  },
   reminderSub: { fontSize: Typography.fontSizes.xs, color: Colors.textTertiary, marginTop: 2 },
   timePickerSection: { gap: Spacing.sm, paddingTop: Spacing.sm, borderTopWidth: 1, borderTopColor: Colors.border },
   timePickerLabel: { fontSize: Typography.fontSizes.xs, color: Colors.textTertiary, textTransform: 'uppercase', letterSpacing: Typography.letterSpacing.wider },
