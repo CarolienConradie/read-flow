@@ -154,9 +154,12 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       // Firestore fetch below; Dashboard's HomeSkeleton will handle it.
     }
 
-    // Demo user is fully local — skip Firestore.
+    // Demo user is fully local — skip Firestore, but still derive stats from
+    // the seeded sessions. Returning here without deriving left the demo
+    // account showing a populated session list and chart beside a 0 streak,
+    // 0 sessions and an em-dash for every figure.
     if (userId === DEMO_USER_ID) {
-      set({ isLoading: false });
+      set((state) => ({ stats: computeStats(state.sessions), isLoading: false }));
       return;
     }
 
