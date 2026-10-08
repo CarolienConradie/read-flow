@@ -81,7 +81,7 @@ User reads passage → Timer captures WPM → Quiz measures comprehension
 All three call the Cloud Functions, which are written and built in CI but not deployed yet — see [Deploy Cloud Functions](#deploy-cloud-functions).
 
 ### 📱 Production Polish
-- **EAS Build** — development, preview and production profiles; Android internal-track submission is configured, iOS submission still has placeholder Apple IDs
+- **EAS Build** — development, preview and production build profiles. No submission config: that needs an Apple Developer Program membership and Google Play registration, neither of which this project has
 - **Dark mode** — system preference + manual override
 - **Haptic feedback** — comprehensive throughout (selection, navigation, completion)
 - **Daily goal + streak system** — streaks computed client-side from local calendar days, with motivational messages and milestone celebrations
