@@ -4,7 +4,7 @@
 
 import { ReadingSession, DifficultyLevel } from '../types';
 import { SAMPLE_PASSAGES } from '../constants/passages';
-import { calculateEffectiveWpm } from './scoring';
+import { calculateEffectiveWpm, calculateGrade } from './scoring';
 
 export const DEMO_USER_ID = 'demo-user';
 export const DEMO_EMAIL = 'demo@example.com';
@@ -14,14 +14,12 @@ function pick<T>(arr: T[], seed: number): T {
   return arr[Math.abs(seed) % arr.length];
 }
 
-function gradeFor(adjusted: number): string {
-  if (adjusted >= 95) return 'S';
-  if (adjusted >= 85) return 'A';
-  if (adjusted >= 70) return 'B';
-  if (adjusted >= 55) return 'C';
-  if (adjusted >= 40) return 'D';
-  return 'F';
-}
+/**
+ * Re-exported rather than reimplemented. This used to be a second copy of the
+ * bands with S at 95 instead of 110, so the demo account's grades did not match
+ * the scale every real session is graded on.
+ */
+export const gradeFor = calculateGrade;
 
 /** Build 28 sessions across the last 32 days, roughly one/day with rest days. */
 export function buildDemoSessions(userId: string = DEMO_USER_ID): ReadingSession[] {

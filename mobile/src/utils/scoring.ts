@@ -118,6 +118,17 @@ export function getSkimMessage(wordCount: number, timeTaken: number): string {
  * Composite score 0–100 weighted: 40% WPM (relative to benchmark), 60% comprehension.
  * Multiplied by difficulty factor to reward harder passages.
  */
+/**
+ * The highest score the formula can produce: the composite maxes at 100 before
+ * the difficulty multiplier, and the largest multiplier is 1.5.
+ *
+ * This is the arithmetic ceiling, not a cap that truncates anything — the
+ * clamp below has never once fired. It is kept as a guard so a change to the
+ * weights or multipliers fails loudly in the tests rather than silently
+ * inflating grades, and it is the same bound the Firestore rules enforce.
+ */
+export const MAX_ADJUSTED_SCORE = 150;
+
 export function calculateAdjustedScore(
   wpm: number,
   comprehensionScore: number,
@@ -127,15 +138,32 @@ export function calculateAdjustedScore(
   const composite = wpmNormalised * 0.4 + (comprehensionScore / 100) * 0.6;
   const raw = Math.round(composite * 100);
   const adjusted = Math.round(raw * DIFFICULTY_MULTIPLIERS[difficulty]);
-  return Math.min(adjusted, 150); // cap at 150 to reward advanced but not inflate unreasonably
+  return Math.min(adjusted, MAX_ADJUSTED_SCORE);
 }
 
+/**
+ * Grade bands, highest first. The single definition — demoSeed previously
+ * carried its own copy with S at 95, so demo data was graded on a different
+ * scale from every real session.
+ *
+ * S sits above what a beginner passage can reach: a flawless beginner session
+ * scores exactly 100 and earns an A. That is deliberate — S is meant to require
+ * a harder passage — and gradeThresholds.test.ts pins it so the choice is not
+ * lost to a later tweak of the weights.
+ */
+export const GRADE_THRESHOLDS: ReadonlyArray<{ min: number; grade: string }> = [
+  { min: 110, grade: 'S' },
+  { min: 85, grade: 'A' },
+  { min: 70, grade: 'B' },
+  { min: 55, grade: 'C' },
+  { min: 40, grade: 'D' },
+  { min: 0, grade: 'F' },
+];
+
 export function calculateGrade(adjustedScore: number): string {
-  if (adjustedScore >= 110) return 'S'; // exceptional — advanced passage + top performance
-  if (adjustedScore >= 85)  return 'A';
-  if (adjustedScore >= 70)  return 'B';
-  if (adjustedScore >= 55)  return 'C';
-  if (adjustedScore >= 40)  return 'D';
+  for (const { min, grade } of GRADE_THRESHOLDS) {
+    if (adjustedScore >= min) return grade;
+  }
   return 'F';
 }
 
