@@ -14,6 +14,17 @@ const WEEKLY_KEY = '@readflow_weekly_review';
 const WEEKLY_WINDOW_DAYS = 7;
 const WEEKLY_CAP = 25;
 
+/**
+ * Cap on retained review cards.
+ *
+ * `items` previously only grew: enqueuePassage never evicted and nothing
+ * deleted. Bundled content is finite, but AI-generated passages mint fresh
+ * question ids every time (`ai_${Date.now()}_q${i}`), so a regular user of that
+ * feature accumulates cards without limit — in one JSON blob rewritten on every
+ * single answer.
+ */
+export const MAX_REVIEW_ITEMS = 500;
+
 const START_EASE = 2.5;
 const MIN_EASE = 1.3;
 const MAX_EASE = 2.8;
@@ -40,6 +51,33 @@ interface ReviewState {
 
 const keyFor = (userId: string) => `${STORAGE_KEY}_${userId}`;
 const weeklyKeyFor = (userId: string) => `${WEEKLY_KEY}_${userId}`;
+
+/**
+ * How disposable a card is, highest first. Cards that have been answered
+ * correctly many times and are scheduled far out have been learned; dropping
+ * one costs the reader almost nothing. Cards they keep getting wrong, or have
+ * not seen yet, are the ones worth keeping.
+ */
+function evictionScore(it: ReviewItem): number {
+  return it.repetitions * 10 + it.interval - it.lapses * 20;
+}
+
+/** Trim to the cap, dropping the most-learned cards first. */
+function enforceCap(items: Record<string, ReviewItem>): Record<string, ReviewItem> {
+  const entries = Object.values(items);
+  if (entries.length <= MAX_REVIEW_ITEMS) return items;
+
+  const keep = entries
+    .sort((a, b) => evictionScore(a) - evictionScore(b))
+    .slice(0, MAX_REVIEW_ITEMS);
+
+  const trimmed: Record<string, ReviewItem> = {};
+  for (const it of keep) trimmed[it.questionId] = it;
+  logger.info(
+    `[reviews] trimmed ${entries.length - keep.length} learned cards to stay under ${MAX_REVIEW_ITEMS}`,
+  );
+  return trimmed;
+}
 
 async function persist(userId: string, items: Record<string, ReviewItem>) {
   try {
@@ -105,8 +143,9 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
     }
 
     if (added > 0) {
-      set({ items });
-      await persist(userId, items);
+      const bounded = enforceCap(items);
+      set({ items: bounded });
+      await persist(userId, bounded);
     }
   },
 
@@ -157,9 +196,13 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
   getDueItems: () => Object.values(get().items).filter((it) => isDue(it.due)),
   // The week's learning: cards created in the last 7 days (capped), for a longer
   // consolidation pass — distinct from the daily due queue.
+  // Sorted before slicing: Object.values order is insertion order, so the cap
+  // was keeping whichever cards happened to be enqueued first rather than the
+  // ones most worth reviewing.
   getWeeklyItems: () =>
     Object.values(get().items)
       .filter((it) => withinLastDays(it.createdAt, WEEKLY_WINDOW_DAYS))
+      .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
       .slice(0, WEEKLY_CAP),
   getDueCount: () => Object.values(get().items).filter((it) => isDue(it.due)).length,
   getWeeklyCount: () =>
