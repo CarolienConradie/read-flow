@@ -33,7 +33,7 @@ const pwaMeta = `
     <meta name="apple-mobile-web-app-title" content="ReadFlow" />
     <meta name="description" content="Read better. Remember more." />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/icon.png" />`;
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />`;
 
 const swScript = `\n    <script src="/register-sw.js"></script>`;
 
