@@ -44,12 +44,59 @@ export function calculateEffectiveWpm(wpm: number, comprehensionScore: number): 
 }
 
 /**
+ * Below this, wpm carries too little information to invalidate a session.
+ * The timer has one-second granularity, so on a 40-word passage a single tick
+ * either way moves the figure by hundreds of wpm.
+ */
+export const MIN_WORDS_FOR_SPEED_JUDGEMENT = 100;
+
+/**
+ * Scroll-backs that count as evidence the reader actually worked through the
+ * text. One is noise — a thumb slip, or overshooting and correcting.
+ */
+export const MIN_REGRESSIONS_FOR_ENGAGEMENT = 3;
+
+/** Signals beyond raw speed and comprehension, where they are available. */
+export interface ValiditySignals {
+  wordCount?: number;
+  telemetry?: ReadingTelemetry;
+}
+
+/**
  * Classify whether a session's measured speed can be trusted as real reading.
  * This is what stops a 2376-wpm / 25%-comprehension scroll from being graded "S".
+ *
+ * The two extra signals only ever SOFTEN a `too_fast` call, never add one.
+ * Wrongly telling an honest reader they skimmed is worse than missing a skim —
+ * the comprehension quiz already catches the latter, and the whole premise of
+ * the app is that the reader can trust the number.
  */
-export function classifyValidity(wpm: number, comprehensionScore: number): SessionValidity {
-  if (wpm >= ABSURD_WPM) return 'too_fast';                                   // scrolled, didn't read
-  if (wpm > MAX_PLAUSIBLE_WPM && comprehensionScore < 50) return 'too_fast';  // fast + didn't absorb = skim
+export function classifyValidity(
+  wpm: number,
+  comprehensionScore: number,
+  signals: ValiditySignals = {},
+): SessionValidity {
+  // Physically impossible as reading, at any length, whatever else happened.
+  if (wpm >= ABSURD_WPM) return 'too_fast';
+
+  if (wpm > MAX_PLAUSIBLE_WPM && comprehensionScore < 50) {
+    const { wordCount, telemetry } = signals;
+
+    // Too short to judge on speed: fall through and let comprehension decide.
+    const tooShortToJudge =
+      wordCount !== undefined && wordCount < MIN_WORDS_FOR_SPEED_JUDGEMENT;
+
+    // Went back over the text repeatedly and scored above chance: they read it,
+    // they just did not absorb it. That is low comprehension, not a skim — a
+    // meaningfully different thing to tell someone.
+    const engagedButStruggled =
+      (telemetry?.regressions ?? 0) >= MIN_REGRESSIONS_FOR_ENGAGEMENT &&
+      comprehensionScore > CHANCE_COMPREHENSION;
+
+    if (engagedButStruggled) return 'low_comprehension';
+    if (!tooShortToJudge) return 'too_fast';
+  }
+
   if (wpm < MIN_PLAUSIBLE_WPM) return 'too_slow';                             // walked away / left open
   if (comprehensionScore <= CHANCE_COMPREHENSION) return 'low_comprehension'; // real pace, didn't land
   return 'valid';
@@ -244,7 +291,7 @@ export function buildSessionResult(
   const wpm = calculateWpm(wordCount, timeTaken);
   const comprehensionScore = calculateComprehension(correctAnswers, totalQuestions);
   const effectiveWpm = calculateEffectiveWpm(wpm, comprehensionScore);
-  const validity = classifyValidity(wpm, comprehensionScore);
+  const validity = classifyValidity(wpm, comprehensionScore, { wordCount, telemetry });
   const adjustedScore = calculateAdjustedScore(wpm, comprehensionScore, difficulty);
   const grade = calculateGrade(adjustedScore);
   return {
