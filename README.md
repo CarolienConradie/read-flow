@@ -108,13 +108,13 @@ All three call the Cloud Functions, which are written and built in CI but not de
 
 ---
 
-## Screens (13, plus a component gallery)
+## Screens (12, plus a component gallery)
 
 | Screen | What It Does |
 |--------|-------------|
 | **Splash** | Animated logo, restores Firebase auth session |
 | **Onboarding** | 3-slide carousel (first launch) |
-| **Login / Signup** | Email/password; Google Sign-In on iOS and Android |
+| **Login** | Email/password; Google Sign-In on iOS and Android. Invite-only: there is no sign-up |
 | **Forgot Password** | Firebase reset email flow |
 | **Home Dashboard** | Daily goal ring, streak, AI weekly review (needs the functions), stats, recent sessions |
 | **Session Setup** | Difficulty/category filters, AI passage generation (needs the functions) |
@@ -167,6 +167,18 @@ cd functions
 npm run build
 npm run deploy
 ```
+
+### Public demo
+
+The app is invite-only. The public gets a separate demo build of the same code: no account, no Firebase and no Cloud Functions. It opens into a seeded reader with a month of session history, reads the bundled passages, keeps anything the visitor does in the browser only, and says plainly that the AI features are off.
+
+```bash
+cd mobile
+npm run build:demo    # EXPO_PUBLIC_DEMO=1 → mobile/dist-demo
+npm run deploy:demo   # build:demo, then deploy to the `demo` hosting target
+```
+
+`firebase.json` has two hosting targets: `app` (the invite-only app, deployed by CI from `main`) and `demo` (site `reading-flow-demo`, deployed by hand with the command above).
 
 ---
 

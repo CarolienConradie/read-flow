@@ -3,6 +3,7 @@ import { initializeAuth, getAuth, getReactNativePersistence, browserLocalPersist
 import { getFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { IS_DEMO_BUILD } from './appMode';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Config is loaded from .env (EXPO_PUBLIC_ prefix makes vars available at
@@ -46,34 +47,42 @@ const firebaseConfig = {
  * boots and the demo still works; only the paths that genuinely need Firebase
  * report that they are unavailable.
  */
-export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId,
-);
+export const isFirebaseConfigured =
+  !IS_DEMO_BUILD &&
+  Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
 
-// Track whether this is the first initialisation so we can guard both the
-// app and auth instances against duplicate creation on hot-reload.
-const isFirstInit = getApps().length === 0;
-const app = isFirstInit ? initializeApp(firebaseConfig) : getApps()[0];
+// The public demo build (EXPO_PUBLIC_DEMO=1) never creates a Firebase app:
+// no Auth, no Firestore, no Functions. Everything below is null there, and the
+// demo paths in the stores and services check IS_DEMO_BUILD before reaching
+// for it. A path that forgets fails on a null rather than quietly writing to
+// the real project from a public page.
+//
+// Otherwise, track whether this is the first initialisation so we can guard
+// both the app and auth instances against duplicate creation on hot-reload.
+const existingApp = IS_DEMO_BUILD ? undefined : getApps()[0];
+const isFirstInit = !existingApp;
+const app = IS_DEMO_BUILD ? null : existingApp ?? initializeApp(firebaseConfig);
 
 // initializeAuth must only be called once per app instance.
 // On hot-reload getApps() is non-empty, so we fall back to getAuth().
-const persistence = Platform.OS === 'web'
+const persistence = () => Platform.OS === 'web'
   ? browserLocalPersistence
   : getReactNativePersistence(AsyncStorage);
 
 /**
- * Null when unconfigured. Callers must check `isFirebaseConfigured` first —
- * the type stays non-null so the guard lives at the call site rather than
- * spreading optional chaining through every store.
+ * Null when unconfigured or in the demo build. Callers must check
+ * `isFirebaseConfigured` first — the type stays non-null so the guard lives at
+ * the call site rather than spreading optional chaining through every store.
  */
 export const auth = (
-  isFirebaseConfigured
+  app && isFirebaseConfigured
     ? isFirstInit
-      ? initializeAuth(app, { persistence })
+      ? initializeAuth(app, { persistence: persistence() })
       : getAuth(app)
     : null
 ) as ReturnType<typeof getAuth>;
 
-export const db = getFirestore(app);
+/** Null in the demo build (see above); always set otherwise. */
+export const db = (app ? getFirestore(app) : null) as ReturnType<typeof getFirestore>;
 
-export default app;
+export default app as ReturnType<typeof initializeApp>;

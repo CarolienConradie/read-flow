@@ -75,6 +75,10 @@ jobs:
           EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ secrets.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || 'ci-bucket' }}
           EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '0' }}
           EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID || 'ci-app' }}
+      # The public demo is the same code with EXPO_PUBLIC_DEMO=1 and no
+      # Firebase. Building it here keeps it from rotting unseen between deploys.
+      - name: Build demo web bundle
+        run: npm run build:demo --workspace=mobile
       - name: Upload web bundle
         uses: actions/upload-artifact@v4
         with:

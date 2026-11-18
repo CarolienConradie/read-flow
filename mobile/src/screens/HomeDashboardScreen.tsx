@@ -24,7 +24,8 @@ import { computeAnalytics } from '../utils/analytics';
 import { getMotivationalMessage, getStreakMilestoneMessage, timeGreeting } from '../utils/motivationalMessages';
 import { recommendDifficulty } from '../utils/adaptiveDifficulty';
 import { isDue, withinLastDays, daysElapsedAtLeast } from '../utils/dates';
-import { generateWeeklyReview } from '../services/aiService';
+import { generateWeeklyReview, AI_FEATURES_ENABLED } from '../services/aiService';
+import { AI_OFF_IN_DEMO_MESSAGE } from '../config/appMode';
 import ReviewSession from './ReviewSession';
 
 type Nav = BottomTabNavigationProp<MainTabParamList>;
@@ -230,7 +231,7 @@ export default function HomeDashboardScreen() {
           <TouchableOpacity
             style={styles.aiReviewCard}
             onPress={handleAiReview}
-            disabled={aiReviewLoading}
+            disabled={aiReviewLoading || !AI_FEATURES_ENABLED}
             activeOpacity={0.85}
           >
             {aiReviewLoading ? (
@@ -245,7 +246,9 @@ export default function HomeDashboardScreen() {
                   <Text style={styles.aiReviewTitle}>AI Weekly Review</Text>
                 </View>
                 <Text style={styles.aiReviewSub}>
-                  Get a personalised analysis of your week's reading with AI-powered insights.
+                  {AI_FEATURES_ENABLED
+                    ? "Get a personalised analysis of your week's reading with AI-powered insights."
+                    : AI_OFF_IN_DEMO_MESSAGE}
                 </Text>
               </>
             )}

@@ -1,5 +1,17 @@
 {
   "projects": {
     "default": "reading-flow-c6ae4"
+  },
+  "targets": {
+    "reading-flow-c6ae4": {
+      "hosting": {
+        "app": [
+          "reading-flow-c6ae4"
+        ],
+        "demo": [
+          "reading-flow-demo"
+        ]
+      }
+    }
   }
 }

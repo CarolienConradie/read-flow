@@ -14,7 +14,8 @@ import { SessionStackParamList } from '../types';
 import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { buildSessionResult } from '../utils/scoring';
 import { ProgressBar } from '../components/common';
-import { explainQuestion } from '../services/aiService';
+import { explainQuestion, AI_FEATURES_ENABLED } from '../services/aiService';
+import { AI_OFF_IN_DEMO_MESSAGE } from '../config/appMode';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 type Route = RouteProp<SessionStackParamList, 'Comprehension'>;
@@ -139,7 +140,7 @@ export default function ComprehensionScreen() {
                   style={styles.explainBtn}
                   onPress={() => handleExplain(q)}
                   activeOpacity={0.8}
-                  disabled={explainingId === q.id}
+                  disabled={explainingId === q.id || !AI_FEATURES_ENABLED}
                 >
                   {explainingId === q.id ? (
                     <ActivityIndicator size="small" color={Colors.accent} />
@@ -152,8 +153,10 @@ export default function ComprehensionScreen() {
                         {explanations[q.id].explanation}
                       </Text>
                     </View>
-                  ) : (
+                  ) : AI_FEATURES_ENABLED ? (
                     <Text style={styles.explainBtnText}>💡 Explain this to me</Text>
+                  ) : (
+                    <Text style={styles.explainOffText}>{AI_OFF_IN_DEMO_MESSAGE}</Text>
                   )}
                 </TouchableOpacity>
               )}
@@ -262,6 +265,10 @@ const styles = StyleSheet.create({
   explainBtn: {
     marginTop: Spacing.sm,
     paddingVertical: Spacing.xs,
+  },
+  explainOffText: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.textTertiary,
   },
   explainBtnText: {
     fontSize: Typography.fontSizes.sm,

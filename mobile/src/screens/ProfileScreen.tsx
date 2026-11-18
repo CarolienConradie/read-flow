@@ -15,6 +15,7 @@ import { useAuthStore, useProgressStore, usePreferencesStore } from '../store';
 import { useGoalStore } from '../store/goalStore';
 import { Card, StatCard, WpmChart, ProfileSkeleton } from '../components/common';
 import { WPM_BENCHMARKS } from '../constants';
+import { IS_DEMO_BUILD } from '../config/appMode';
 import {
   requestNotificationPermission,
   scheduleDailyReminder,
@@ -112,7 +113,7 @@ const tp = StyleSheet.create({
 // ── Main screen ───────────────────────────────────────────────────────────
 
 export default function ProfileScreen() {
-  const { user, logout } = useAuthStore();
+  const { user, logout, resetDemo } = useAuthStore();
   const { stats, sessions, isLoading, loadProgress } = useProgressStore();
   const { goal, setGoal, loadGoal, todaySessions } = useGoalStore();
   const { darkMode, setDarkMode } = usePreferencesStore();
@@ -126,6 +127,13 @@ export default function ProfileScreen() {
   }, [user?.id, loadProgress, loadGoal]);
 
   useEffect(() => { setReminderOn(goal.reminderEnabled); }, [goal.reminderEnabled]);
+
+  // Demo build: no account to leave, so the button puts the seeded history
+  // back instead. No confirm dialog — Alert.alert does nothing on web.
+  const handleResetDemo = async () => {
+    await resetDemo();
+    if (user?.id) await loadProgress(user.id);
+  };
 
   const handleLogout = async () => {
     Alert.alert('Sign Out', 'Are you sure?', [
@@ -330,10 +338,16 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Sign out */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
-          <Text style={styles.logoutText}>Sign Out</Text>
-        </TouchableOpacity>
+        {/* Sign out (or, in the public demo, start over) */}
+        {IS_DEMO_BUILD ? (
+          <TouchableOpacity style={styles.logoutBtn} onPress={handleResetDemo} activeOpacity={0.7} testID="reset-demo-button">
+            <Text style={styles.resetDemoText}>Start the demo over</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
+            <Text style={styles.logoutText}>Sign Out</Text>
+          </TouchableOpacity>
+        )}
 
       </ScrollView>
     </SafeAreaView>
@@ -397,6 +411,7 @@ const styles = StyleSheet.create({
 
   logoutBtn: { alignItems: 'center', paddingVertical: Spacing.md },
   logoutText: { fontSize: Typography.fontSizes.base, color: Colors.error, fontWeight: Typography.fontWeights.medium },
+  resetDemoText: { fontSize: Typography.fontSizes.base, color: Colors.accent, fontWeight: Typography.fontWeights.medium },
 
   darkModeOptions: {
     flexDirection: 'row',

@@ -1,12 +1,21 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions, httpsCallable, type Functions } from 'firebase/functions';
 import firebaseApp from '../config/firebase';
+import { AI_OFF_IN_DEMO_MESSAGE, IS_DEMO_BUILD } from '../config/appMode';
 import type { DifficultyLevel, Passage } from '../types';
 
-const functions = getFunctions(firebaseApp, 'us-central1');
+/** False in the public demo build, where nothing may reach Cloud Functions. */
+export const AI_FEATURES_ENABLED = !IS_DEMO_BUILD;
 
-const generatePassageFn = httpsCallable(functions, 'generatePassage');
-const explainQuestionFn = httpsCallable(functions, 'explainQuestion');
-const generateWeeklyReviewFn = httpsCallable(functions, 'generateWeeklyReview');
+// Created on first use rather than at import, so importing this module (every
+// screen with an AI button does) never touches Firebase — in the demo build
+// there is no Firebase app to attach to.
+let functions: Functions | null = null;
+
+function callable(name: string) {
+  if (!AI_FEATURES_ENABLED) throw new Error(AI_OFF_IN_DEMO_MESSAGE);
+  functions ??= getFunctions(firebaseApp, 'us-central1');
+  return httpsCallable(functions, name);
+}
 
 interface AIQuestion {
   type: 'literal' | 'inference' | 'main_idea' | 'vocabulary';
@@ -38,7 +47,7 @@ export async function generatePassage(
   difficulty: DifficultyLevel,
   topic: string
 ): Promise<GeneratePassageResult> {
-  const result = await generatePassageFn({ difficulty, topic });
+  const result = await callable('generatePassage')({ difficulty, topic });
   return result.data as GeneratePassageResult;
 }
 
@@ -47,11 +56,11 @@ export async function explainQuestion(
   question: { question: string; options: string[]; correctAnswer: number },
   userAnswer: number
 ): Promise<ExplainResult> {
-  const result = await explainQuestionFn({ passage, question, userAnswer });
+  const result = await callable('explainQuestion')({ passage, question, userAnswer });
   return result.data as ExplainResult;
 }
 
 export async function generateWeeklyReview(): Promise<WeeklyReviewResult> {
-  const result = await generateWeeklyReviewFn();
+  const result = await callable('generateWeeklyReview')();
   return result.data as WeeklyReviewResult;
 }

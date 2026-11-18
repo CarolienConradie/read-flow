@@ -49,10 +49,12 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: npx firebase-tools deploy --only hosting,firestore:rules
+        # firebase.json has two hosting targets; this job ships the invite-only
+        # app. The public demo (`npm run deploy:demo` in mobile/) is deployed by hand.
+        run: npx firebase-tools deploy --only hosting:app,firestore:rules
 
       - name: Deploy preview to Firebase
         if: github.event_name == 'pull_request'
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: npx firebase-tools hosting:channel:deploy pr-${{ github.event.number }} --expires 7d
+        run: npx firebase-tools hosting:channel:deploy pr-${{ github.event.number }} --only app --expires 7d

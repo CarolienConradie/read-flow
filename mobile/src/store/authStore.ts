@@ -1,10 +1,8 @@
 import { create } from 'zustand';
 import {
   signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
-  updateProfile,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithCredential,
@@ -13,6 +11,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from '../utils/logger';
 import { auth, isFirebaseConfigured } from '../config/firebase';
+import { IS_DEMO_BUILD } from '../config/appMode';
 import { AuthState, User } from '../types';
 import { DEMO_EMAIL, DEMO_USER_ID, buildDemoSessions } from '../utils/demoSeed';
 
@@ -22,9 +21,10 @@ interface AuthStore extends AuthState {
   isSubmitting: boolean;
   isDemo: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
   loginWithGoogleCredential: (idToken: string) => Promise<void>;
   loginAsDemo: () => Promise<void>;
+  /** Public demo build only: put the seeded history back, discarding the visitor's sessions. */
+  resetDemo: () => Promise<void>;
   logout: () => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   loadStoredAuth: () => Promise<void>;
@@ -70,6 +70,10 @@ function friendlyError(code: string, message?: string): string {
       return 'Too many attempts. Try again later.';
     case 'auth/network-request-failed':
       return 'No internet connection. Check your network and try again.';
+    // Sign-up is turned off in the Firebase console (the app is invite-only),
+    // so a sign-in that would have created an account is refused with this.
+    case 'auth/admin-restricted-operation':
+      return 'ReadFlow is invite-only. Sign in with the account you were invited with.';
     case 'auth/operation-not-allowed':
       return 'Email/password sign-in is not enabled. Enable it in Firebase Console → Authentication → Sign-in method.';
     default:
@@ -95,7 +99,7 @@ async function seedDemoData() {
   }
 }
 
-export const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   isAuthenticated: false,
   isLoading: true,
@@ -112,22 +116,6 @@ export const useAuthStore = create<AuthStore>((set) => ({
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const user = mapFirebaseUser(cred.user);
-      set({ user, isAuthenticated: true, isSubmitting: false });
-    } catch (err) {
-      set({ error: toFriendly(err, 'auth'), isSubmitting: false });
-    }
-  },
-
-  signup: async (name, email, password) => {
-    if (!isFirebaseConfigured) {
-      set({ error: 'Sign-in is unavailable in this build. Try the demo instead.', isSubmitting: false });
-      return;
-    }
-    set({ isSubmitting: true, error: null });
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      await updateProfile(cred.user, { displayName: name.trim() });
-      const user = mapFirebaseUser({ ...cred.user, displayName: name.trim() });
       set({ user, isAuthenticated: true, isSubmitting: false });
     } catch (err) {
       set({ error: toFriendly(err, 'auth'), isSubmitting: false });
@@ -162,7 +150,15 @@ export const useAuthStore = create<AuthStore>((set) => ({
     }
   },
 
+  resetDemo: async () => {
+    await seedDemoData();
+    set({ user: DEMO_USER, isAuthenticated: true, isDemo: true, error: null });
+  },
+
   logout: async () => {
+    // The public demo build has no account to sign out of and no sign-in
+    // screen to land on, so "sign out" starts the demo over instead.
+    if (IS_DEMO_BUILD) return get().resetDemo();
     set({ isSubmitting: true });
     try {
       const wasDemo = useAuthStore.getState().isDemo;
@@ -177,6 +173,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 
   forgotPassword: async (email) => {
+    if (!isFirebaseConfigured) {
+      set({ error: 'Password reset is unavailable in this build.', isSubmitting: false });
+      return;
+    }
     set({ isSubmitting: true, error: null });
     try {
       await sendPasswordResetEmail(auth, email);
@@ -188,6 +188,14 @@ export const useAuthStore = create<AuthStore>((set) => ({
 
   // Called once on app start — onAuthStateChanged handles the rest
   loadStoredAuth: async () => {
+    // The public demo build opens straight into the seeded demo reader, with
+    // fresh history on every visit. There is no Firebase to ask.
+    if (IS_DEMO_BUILD) {
+      await seedDemoData();
+      set({ user: DEMO_USER, isAuthenticated: true, isDemo: true, isLoading: false });
+      return;
+    }
+
     // Restore demo session if the user last used the demo path.
     try {
       const isDemo = await AsyncStorage.getItem(DEMO_SESSION_KEY);

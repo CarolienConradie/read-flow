@@ -41,6 +41,7 @@ export default [
     },
   },
   {
-    ignores: ['dist/', 'web/', 'node_modules/', 'public/', 'scripts/', 'e2e/'],
+    // dist-demo/ is the output of `npm run build:demo`: a minified bundle, not source.
+    ignores: ['dist/', 'dist-demo/', 'web/', 'node_modules/', 'public/', 'scripts/', 'e2e/'],
   },
 ];
