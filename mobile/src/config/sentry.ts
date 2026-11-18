@@ -1,3 +1,5 @@
+import { IS_DEMO_BUILD } from './appMode';
+
 const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
 const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !== 'production';
 
@@ -16,7 +18,8 @@ export async function initSentry(): Promise<void> {
     const Sentry = await import('@sentry/react-native');
     Sentry.init({
       dsn: SENTRY_DSN,
-      environment: 'production',
+      // The public demo reports separately so its errors are not read as the app's.
+      environment: IS_DEMO_BUILD ? 'demo' : 'production',
       tracesSampleRate: 0.2,
       enableAutoPerformanceTracing: true,
       attachStacktrace: true,

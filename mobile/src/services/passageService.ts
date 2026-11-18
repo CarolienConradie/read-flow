@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import { IS_DEMO_BUILD } from '../config/appMode';
 import { Passage, Question } from '../types';
 import { SAMPLE_PASSAGES, SAMPLE_QUESTIONS } from '../constants/passages';
 
@@ -37,6 +38,9 @@ function groupQuestions(questions: Question[]): Record<string, Question[]> {
  * Never throws — on any failure it degrades to cached or bundled content.
  */
 export async function loadPassages(): Promise<PassageLibrary> {
+  // The public demo build has no Firestore: it reads the bundled set only.
+  if (IS_DEMO_BUILD) return getBundledLibrary();
+
   // 1. Firestore (source of truth when populated)
   try {
     const [pSnap, qSnap] = await Promise.all([

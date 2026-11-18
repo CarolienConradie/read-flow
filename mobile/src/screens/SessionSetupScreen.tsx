@@ -20,7 +20,8 @@ import { Colors, Typography, Spacing, Radii, Shadows } from '../constants/theme'
 import { useSessionStore, useProgressStore } from '../store';
 import { Button } from '../components/common';
 import { recommendDifficulty } from '../utils/adaptiveDifficulty';
-import { generatePassage } from '../services/aiService';
+import { generatePassage, AI_FEATURES_ENABLED } from '../services/aiService';
+import { AI_OFF_IN_DEMO_MESSAGE } from '../config/appMode';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 
@@ -283,10 +284,13 @@ export default function SessionSetupScreen() {
           <TouchableOpacity
             style={styles.aiGenerateBtn}
             onPress={() => { setShowAiInput(true); toggleCustomise(); }}
+            disabled={!AI_FEATURES_ENABLED}
             activeOpacity={0.8}
           >
             <Text style={styles.aiGenerateBtnText}>✦ Generate with AI</Text>
-            <Text style={styles.aiGenerateBtnSub}>Create a personalised passage on any topic</Text>
+            <Text style={styles.aiGenerateBtnSub}>
+              {AI_FEATURES_ENABLED ? 'Create a personalised passage on any topic' : AI_OFF_IN_DEMO_MESSAGE}
+            </Text>
           </TouchableOpacity>
         )}
 

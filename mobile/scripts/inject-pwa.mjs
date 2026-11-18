@@ -3,7 +3,10 @@ import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const htmlPath = resolve(__dirname, '../dist/index.html');
+// Output folder: dist (the app) by default, or the one passed in — `dist-demo`
+// for the public demo build.
+const outDir = process.argv[2] ?? 'dist';
+const htmlPath = resolve(__dirname, '..', outDir, 'index.html');
 
 let html = readFileSync(htmlPath, 'utf-8');
 
@@ -29,11 +32,11 @@ html = html.replace(
 );
 
 writeFileSync(htmlPath, html);
-console.log('PWA tags injected into dist/index.html');
+console.log(`PWA tags injected into ${outDir}/index.html`);
 
 // Patch import.meta.env in the JS bundle (zustand uses it, breaks non-module scripts)
 import { readdirSync } from 'fs';
-const jsDir = resolve(__dirname, '../dist/_expo/static/js/web');
+const jsDir = resolve(__dirname, '..', outDir, '_expo/static/js/web');
 try {
   for (const file of readdirSync(jsDir)) {
     if (!file.endsWith('.js')) continue;

@@ -18,6 +18,7 @@ import { AuthStackParamList } from '../types';
 import { Colors, Typography, Spacing } from '../constants/theme';
 import { useAuthStore } from '../store';
 import { Button, Input } from '../components/common';
+import { INVITE_ONLY_MESSAGE } from '../config/appMode';
 
 const isWeb = Platform.OS === 'web';
 
@@ -158,12 +159,10 @@ export default function LoginScreen() {
               </>
             )}
 
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>Don't have an account? </Text>
-              <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
-                <Text style={styles.link}>Create one</Text>
-              </TouchableOpacity>
-            </View>
+            {/* Sign-up is closed: accounts are by invitation only. */}
+            <Text style={styles.inviteOnly} testID="invite-only-message">
+              {INVITE_ONLY_MESSAGE}
+            </Text>
 
             <TouchableOpacity
               onPress={loginAsDemo}
@@ -259,16 +258,11 @@ const styles = StyleSheet.create({
     fontWeight: Typography.fontWeights.medium,
     color: Colors.text,
   },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  footerText: { fontSize: Typography.fontSizes.base, color: Colors.textSecondary },
-  link: {
-    fontSize: Typography.fontSizes.base,
-    color: Colors.accent,
-    fontWeight: Typography.fontWeights.semibold,
+  inviteOnly: {
+    fontSize: Typography.fontSizes.sm,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: Typography.fontSizes.sm * 1.5,
   },
   demoBtn: {
     marginTop: Spacing.md,

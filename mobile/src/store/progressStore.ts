@@ -16,12 +16,20 @@ import { db } from '../config/firebase';
 import { ProgressState, ReadingSession, SessionResult, UserStats } from '../types';
 import { calculateEffectiveWpm } from '../utils/scoring';
 import { logger } from '../utils/logger';
-import { DEMO_USER_ID } from '../utils/demoSeed';
+import { DEMO_USER_ID, deriveDemoStats } from '../utils/demoSeed';
+import { IS_DEMO_BUILD } from '../config/appMode';
 
 // Strategy:
 // - Precomputed stats at `stats/{userId}` (written by Cloud Function onSessionWritten)
 // - Recent sessions cached in AsyncStorage for offline & display
 // - No client-side aggregation of 1000+ sessions
+
+/**
+ * The demo reader is fully local: its sessions live in AsyncStorage and its
+ * stats are derived from them. In the public demo build every user is the demo
+ * reader, and there is no Firestore to fall back to.
+ */
+const isLocalOnly = (userId: string) => IS_DEMO_BUILD || userId === DEMO_USER_ID;
 
 interface ProgressStore extends ProgressState {
   saveSession: (result: SessionResult, passageId: string, userId: string) => Promise<void>;
@@ -122,7 +130,7 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       bestGrade: prev.bestGrade === '—' ? result.grade : result.grade < prev.bestGrade ? result.grade : prev.bestGrade,
     };
 
-    set({ sessions: updated, stats: fresh });
+    set({ sessions: updated, stats: isLocalOnly(userId) ? deriveDemoStats(updated) : fresh });
 
     // Persist to AsyncStorage cache
     try {
@@ -132,7 +140,7 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
     }
 
     // Demo user is fully local — skip Firestore.
-    if (userId === DEMO_USER_ID) return;
+    if (isLocalOnly(userId)) return;
 
     // Write to Firestore (non-blocking — failure doesn't break the session)
     try {
@@ -181,9 +189,10 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       // Firestore fetch below; Dashboard's HomeSkeleton will handle it.
     }
 
-    // Demo user is fully local — skip Firestore.
-    if (userId === DEMO_USER_ID) {
-      set({ isLoading: false });
+    // Demo user is fully local — skip Firestore, and derive the stats from the
+    // seeded sessions, since there is no stats/{userId} document to read.
+    if (isLocalOnly(userId)) {
+      set((state) => ({ stats: deriveDemoStats(state.sessions), isLoading: false }));
       return;
     }
 

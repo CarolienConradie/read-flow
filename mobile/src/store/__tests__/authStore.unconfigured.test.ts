@@ -15,10 +15,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 // unconfigured path anyway — reaching one would itself be the bug.
 jest.mock('firebase/auth', () => ({
   signInWithEmailAndPassword: jest.fn(),
-  createUserWithEmailAndPassword: jest.fn(),
   signOut: jest.fn(),
   sendPasswordResetEmail: jest.fn(),
-  updateProfile: jest.fn(),
   onAuthStateChanged: jest.fn(),
   GoogleAuthProvider: { credential: jest.fn() },
   signInWithCredential: jest.fn(),
@@ -57,10 +55,8 @@ describe('auth store without a Firebase config', () => {
     expect(isAuthenticated).toBe(false);
   });
 
-  it('reports sign-up as unavailable too', async () => {
-    await useAuthStore.getState().signup('Someone', 'someone@example.com', 'irrelevant');
-    expect(useAuthStore.getState().error).toMatch(/unavailable/i);
-    expect(useAuthStore.getState().isSubmitting).toBe(false);
+  it('has no sign-up path at all — the app is invite-only', () => {
+    expect('signup' in useAuthStore.getState()).toBe(false);
   });
 
   it('still lets the demo through — it never touches Firebase', async () => {

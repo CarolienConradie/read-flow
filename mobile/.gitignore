@@ -2,6 +2,8 @@
 node_modules/
 .expo/
 dist/
+# Output of `npm run build:demo` (the public demo build)
+dist-demo/
 web-build/
 expo-env.d.ts
 
