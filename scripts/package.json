@@ -1,6 +1,6 @@
 {
   "name": "readflow-scripts",
-  "license": "UNLICENSED",
+  "license": "MIT",
 
   "version": "1.0.0",
   "description": "One-off admin scripts (Firestore seeding, etc.)",

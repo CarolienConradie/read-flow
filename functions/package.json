@@ -1,6 +1,6 @@
 {
   "name": "readflow-functions",
-  "license": "UNLICENSED",
+  "license": "MIT",
 
   "version": "1.0.0",
   "description": "ReadFlow Cloud Functions — Claude-powered backend (holds the Anthropic key server-side).",

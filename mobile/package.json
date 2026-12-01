@@ -85,5 +85,5 @@
     "typescript": "~5.7.0"
   },
   "private": true,
-  "license": "UNLICENSED"
+  "license": "MIT"
 }

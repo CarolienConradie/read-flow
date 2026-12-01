@@ -1,6 +1,6 @@
 {
   "name": "readflow",
-  "license": "UNLICENSED",
+  "license": "MIT",
 
   "version": "1.0.0",
   "private": true,
