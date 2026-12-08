@@ -4,6 +4,9 @@ import {
   calculateEffectiveWpm,
   classifyValidity,
   isSkimSpeed,
+  canCompleteReading,
+  readingProgress,
+  hasReachedEnd,
   countsForSpeed,
   calculateAdjustedScore,
   calculateGrade,
@@ -79,6 +82,79 @@ describe('isSkimSpeed', () => {
 
   it('returns false below threshold', () => {
     expect(isSkimSpeed(200, 30)).toBe(false);
+  });
+});
+
+describe('canCompleteReading', () => {
+  it('does not allow completing before the reader reaches the end', () => {
+    expect(canCompleteReading(0.949)).toBe(false);
+  });
+
+  it('allows completing at the end threshold', () => {
+    expect(canCompleteReading(0.95)).toBe(true);
+  });
+});
+
+describe('readingProgress', () => {
+  // RF-02: a passage shorter than the viewport cannot be scrolled, so a real
+  // ScrollView never emits a scroll event. Progress must still read as complete,
+  // or the reader is stuck with no way to finish the session.
+  it('is complete when the content fits the viewport exactly', () => {
+    expect(readingProgress(900, 900, 0)).toBe(1);
+  });
+
+  it('is complete when the content is shorter than the viewport', () => {
+    expect(readingProgress(800, 900, 0)).toBe(1);
+  });
+
+  it('is complete for a very short passage in a tall desktop window', () => {
+    expect(readingProgress(420, 1200, 0)).toBe(1);
+  });
+
+  it('is 0 at the top of a scrollable passage', () => {
+    expect(readingProgress(2000, 900, 0)).toBe(0);
+  });
+
+  it('is 0.5 halfway through a scrollable passage', () => {
+    expect(readingProgress(2000, 900, 550)).toBeCloseTo(0.5);
+  });
+
+  it('is 1 at the bottom of a scrollable passage', () => {
+    expect(readingProgress(2000, 900, 1100)).toBe(1);
+  });
+
+  it('clamps overscroll (rubber-banding) to 1', () => {
+    expect(readingProgress(2000, 900, 1400)).toBe(1);
+  });
+
+  it('clamps negative offsets (pull-to-refresh bounce) to 0', () => {
+    expect(readingProgress(2000, 900, -80)).toBe(0);
+  });
+
+  it('is 0 before the first layout pass reports a size', () => {
+    expect(readingProgress(0, 0, 0)).toBe(0);
+  });
+});
+
+describe('hasReachedEnd', () => {
+  it('is true when the content fits the viewport', () => {
+    expect(hasReachedEnd(800, 900, 0)).toBe(true);
+  });
+
+  it('is false at the top of a scrollable passage', () => {
+    expect(hasReachedEnd(2000, 900, 0)).toBe(false);
+  });
+
+  it('is false just below the threshold', () => {
+    expect(hasReachedEnd(2000, 900, 1100 * 0.94)).toBe(false);
+  });
+
+  it('is true at the threshold', () => {
+    expect(hasReachedEnd(2000, 900, 1100 * 0.95)).toBe(true);
+  });
+
+  it('is false before the first layout pass reports a size', () => {
+    expect(hasReachedEnd(0, 0, 0)).toBe(false);
   });
 });
 

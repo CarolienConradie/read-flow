@@ -1,12 +1,16 @@
 {
   "name": "@readflow/shared",
   "license": "MIT",
-
   "version": "1.0.0",
   "private": true,
-  "main": "src/index.ts",
-  "types": "src/index.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "scripts": {
-    "clean": "rm -rf .turbo"
-  }
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist .turbo"
+  },
+  "files": [
+    "dist"
+  ]
 }

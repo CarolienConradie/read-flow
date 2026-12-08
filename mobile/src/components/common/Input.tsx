@@ -39,7 +39,9 @@ export default function Input({ label, error, secureToggle, secureTextEntry, sty
           <TouchableOpacity
             style={styles.toggle}
             onPress={() => setHidden((h) => !h)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
           >
             <Text style={styles.toggleText}>{hidden ? 'Show' : 'Hide'}</Text>
           </TouchableOpacity>

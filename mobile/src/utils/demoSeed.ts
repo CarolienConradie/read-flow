@@ -2,10 +2,9 @@
 // Sessions span the last ~30 days with a modest upward trend so charts,
 // insights, and streaks all have something meaningful to render.
 
-import { ReadingSession, DifficultyLevel, UserStats } from '../types';
+import { ReadingSession, DifficultyLevel } from '../types';
 import { SAMPLE_PASSAGES } from '../constants/passages';
-import { calculateEffectiveWpm } from './scoring';
-import { addDaysStr, localDateStr, todayStr } from './dates';
+import { calculateEffectiveWpm, calculateGrade } from './scoring';
 
 export const DEMO_USER_ID = 'demo-user';
 export const DEMO_EMAIL = 'demo@example.com';
@@ -15,14 +14,12 @@ function pick<T>(arr: T[], seed: number): T {
   return arr[Math.abs(seed) % arr.length];
 }
 
-function gradeFor(adjusted: number): string {
-  if (adjusted >= 95) return 'S';
-  if (adjusted >= 85) return 'A';
-  if (adjusted >= 70) return 'B';
-  if (adjusted >= 55) return 'C';
-  if (adjusted >= 40) return 'D';
-  return 'F';
-}
+/**
+ * Re-exported rather than reimplemented. This used to be a second copy of the
+ * bands with S at 95 instead of 110, so the demo account's grades did not match
+ * the scale every real session is graded on.
+ */
+export const gradeFor = calculateGrade;
 
 /** Build 28 sessions across the last 32 days, roughly one/day with rest days. */
 export function buildDemoSessions(userId: string = DEMO_USER_ID): ReadingSession[] {
@@ -75,49 +72,4 @@ export function buildDemoSessions(userId: string = DEMO_USER_ID): ReadingSession
   }
 
   return sessions;
-}
-
-const GRADE_RANK = ['S', 'A', 'B', 'C', 'D', 'F'];
-
-/**
- * Stats for the demo reader, derived from its local sessions.
- *
- * Real accounts take their stats from Firestore; the demo has none, so without
- * this the dashboard showed a full session list and chart beside "0 sessions"
- * and an em-dash for every figure.
- */
-export function deriveDemoStats(sessions: ReadingSession[]): UserStats {
-  const n = sessions.length;
-  const avg = (pick: (s: ReadingSession) => number) =>
-    n ? Math.round(sessions.reduce((sum, s) => sum + pick(s), 0) / n) : 0;
-
-  const newest = [...sessions].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-
-  // Consecutive days with a session, counting back from today — or from
-  // yesterday, so an unbroken run is not shown as 0 before today's session.
-  const days = new Set(sessions.map((s) => localDateStr(new Date(s.createdAt))));
-  let day = days.has(todayStr()) ? todayStr() : addDaysStr(todayStr(), -1);
-  let streak = 0;
-  while (days.has(day)) {
-    streak++;
-    day = addDaysStr(day, -1);
-  }
-
-  const bestGrade = sessions
-    .map((s) => s.grade)
-    .filter((g) => GRADE_RANK.includes(g))
-    .sort((a, b) => GRADE_RANK.indexOf(a) - GRADE_RANK.indexOf(b))[0];
-
-  return {
-    averageWpm: avg((s) => s.wpm),
-    averageEffectiveWpm: avg((s) => s.effectiveWpm ?? 0),
-    averageComprehension: avg((s) => s.comprehensionScore),
-    averageAdjustedScore: avg((s) => s.adjustedScore),
-    streak,
-    totalSessions: n,
-    lastSessionWpm: newest?.wpm ?? 0,
-    lastSessionDate: newest?.createdAt ?? null,
-    bestWpm: n ? Math.max(...sessions.map((s) => s.wpm)) : 0,
-    bestGrade: bestGrade ?? '—',
-  };
 }

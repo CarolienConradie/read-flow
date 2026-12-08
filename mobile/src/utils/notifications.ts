@@ -11,12 +11,15 @@ const reminderSchema = z.object({
 
 // Daily reading reminders via local notifications.
 //
-// `expo-notifications` is an OPTIONAL native dependency. Until it is installed
-// (`npx expo install expo-notifications`) AND the app runs in a dev/production
-// build (Expo Go dropped notification support in SDK 53+), every call here
-// degrades gracefully to a no-op — the reminder config is still persisted, so
-// the Profile UI behaves correctly, and real scheduling switches on automatically
-// once the package is present.
+// `expo-notifications` is an OPTIONAL native dependency and is NOT currently
+// installed. It also has no scheduled-local-notification support on web, which
+// is the only deployed target today — so reminders cannot fire there even once
+// the package is added. Real scheduling needs the package plus a dev or
+// production build (Expo Go dropped notification support in SDK 53+).
+//
+// Callers must therefore check `areRemindersAvailable()` before offering the
+// feature. This module used to report success regardless, which let the UI
+// tell people a reminder was set when nothing could ever deliver it.
 
 const PERM_KEY = '@readflow_notif_permission';
 const SCHED_KEY = '@readflow_notif_scheduled';
@@ -68,16 +71,25 @@ async function getNotifications(): Promise<NotificationsModule | null> {
   return cached;
 }
 
+/**
+ * Whether a reminder could actually fire: the native module is present and the
+ * platform can schedule local notifications. Web cannot, so it is excluded
+ * even if the package is installed.
+ */
+export async function areRemindersAvailable(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  return (await getNotifications()) !== null;
+}
+
 /** Request notification permission. Returns true if granted. */
 export async function requestNotificationPermission(): Promise<boolean> {
-  const N = await getNotifications();
-
-  // Package not installed yet: treat as granted so the UI flow works; real
-  // permission is requested once the dev build has the module.
-  if (!N) {
-    await AsyncStorage.setItem(PERM_KEY, 'granted');
-    return true;
+  if (!(await areRemindersAvailable())) {
+    // Nothing can deliver a notification, so there is no permission to hold.
+    // Recording 'granted' here is what made the UI claim a reminder was set.
+    return false;
   }
+  const N = await getNotifications();
+  if (!N) return false;
 
   try {
     const current = await N.getPermissionsAsync();
@@ -106,11 +118,18 @@ export async function hasNotificationPermission(): Promise<boolean> {
 
 /** Schedule a daily reading reminder at hour:minute, replacing any existing one. */
 export async function scheduleDailyReminder(config: ReminderConfig): Promise<void> {
+  if (!(await areRemindersAvailable())) {
+    // Persisting an enabled reminder here would make the UI report one as set
+    // on the next launch, with nothing able to deliver it.
+    logger.info('[notifications] reminders unavailable — not scheduling');
+    return;
+  }
+
   // Persist config first so the Profile UI always reflects the chosen state.
   await AsyncStorage.setItem(SCHED_KEY, JSON.stringify(config));
 
   const N = await getNotifications();
-  if (!N) return; // no-op until the native module is installed
+  if (!N) return;
 
   try {
     await N.cancelAllScheduledNotificationsAsync();

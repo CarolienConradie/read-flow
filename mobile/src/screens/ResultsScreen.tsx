@@ -25,6 +25,7 @@ import {
 } from '../utils/scoring';
 import { getSessionCompletionMessage } from '../utils/motivationalMessages';
 import { WPM_BENCHMARKS } from '../constants';
+import { logger } from '../utils/logger';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 type Route = RouteProp<SessionStackParamList, 'Results'>;
@@ -90,16 +91,26 @@ export default function ResultsScreen() {
           if (user && currentPassage) {
             await saveSession(result, currentPassage.id, user.id);
           }
-        } catch { /* non-critical — in-memory stats already updated */ }
+        } catch (err) {
+          // In-memory stats survive, but the session is not persisted — on the
+          // next launch it is simply gone. Worth knowing about.
+          logger.error('[results] saveSession failed — session not persisted', err);
+        }
 
-        try { await recordSession(); } catch {}
+        try {
+          await recordSession();
+        } catch (err) {
+          logger.warn('[results] recordSession failed — daily goal not credited', err);
+        }
 
         // Turn this passage's questions into spaced-repetition review cards.
         try {
           if (user && currentPassage) {
             await enqueuePassage(currentPassage.id, currentPassage.title, currentQuestions, user.id);
           }
-        } catch {}
+        } catch (err) {
+          logger.warn('[results] enqueuePassage failed — no review cards for this passage', err);
+        }
       }
 
       // Haptics

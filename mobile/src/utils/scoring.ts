@@ -44,12 +44,59 @@ export function calculateEffectiveWpm(wpm: number, comprehensionScore: number): 
 }
 
 /**
+ * Below this, wpm carries too little information to invalidate a session.
+ * The timer has one-second granularity, so on a 40-word passage a single tick
+ * either way moves the figure by hundreds of wpm.
+ */
+export const MIN_WORDS_FOR_SPEED_JUDGEMENT = 100;
+
+/**
+ * Scroll-backs that count as evidence the reader actually worked through the
+ * text. One is noise — a thumb slip, or overshooting and correcting.
+ */
+export const MIN_REGRESSIONS_FOR_ENGAGEMENT = 3;
+
+/** Signals beyond raw speed and comprehension, where they are available. */
+export interface ValiditySignals {
+  wordCount?: number;
+  telemetry?: ReadingTelemetry;
+}
+
+/**
  * Classify whether a session's measured speed can be trusted as real reading.
  * This is what stops a 2376-wpm / 25%-comprehension scroll from being graded "S".
+ *
+ * The two extra signals only ever SOFTEN a `too_fast` call, never add one.
+ * Wrongly telling an honest reader they skimmed is worse than missing a skim —
+ * the comprehension quiz already catches the latter, and the whole premise of
+ * the app is that the reader can trust the number.
  */
-export function classifyValidity(wpm: number, comprehensionScore: number): SessionValidity {
-  if (wpm >= ABSURD_WPM) return 'too_fast';                                   // scrolled, didn't read
-  if (wpm > MAX_PLAUSIBLE_WPM && comprehensionScore < 50) return 'too_fast';  // fast + didn't absorb = skim
+export function classifyValidity(
+  wpm: number,
+  comprehensionScore: number,
+  signals: ValiditySignals = {},
+): SessionValidity {
+  // Physically impossible as reading, at any length, whatever else happened.
+  if (wpm >= ABSURD_WPM) return 'too_fast';
+
+  if (wpm > MAX_PLAUSIBLE_WPM && comprehensionScore < 50) {
+    const { wordCount, telemetry } = signals;
+
+    // Too short to judge on speed: fall through and let comprehension decide.
+    const tooShortToJudge =
+      wordCount !== undefined && wordCount < MIN_WORDS_FOR_SPEED_JUDGEMENT;
+
+    // Went back over the text repeatedly and scored above chance: they read it,
+    // they just did not absorb it. That is low comprehension, not a skim — a
+    // meaningfully different thing to tell someone.
+    const engagedButStruggled =
+      (telemetry?.regressions ?? 0) >= MIN_REGRESSIONS_FOR_ENGAGEMENT &&
+      comprehensionScore > CHANCE_COMPREHENSION;
+
+    if (engagedButStruggled) return 'low_comprehension';
+    if (!tooShortToJudge) return 'too_fast';
+  }
+
   if (wpm < MIN_PLAUSIBLE_WPM) return 'too_slow';                             // walked away / left open
   if (comprehensionScore <= CHANCE_COMPREHENSION) return 'low_comprehension'; // real pace, didn't land
   return 'valid';
@@ -62,6 +109,45 @@ export function classifyValidity(wpm: number, comprehensionScore: number): Sessi
  */
 export function isSkimSpeed(wordCount: number, timeTaken: number): boolean {
   return calculateWpm(wordCount, timeTaken) >= SKIM_SPEED_WPM;
+}
+
+/**
+ * How far through the passage the reader has scrolled, 0–1.
+ *
+ * Content that fits the viewport counts as fully read: there is nothing to
+ * scroll, so a real ScrollView emits no scroll event at all. Treating that as
+ * 0% would leave the reader unable to finish the session.
+ */
+export function readingProgress(
+  contentHeight: number,
+  viewportHeight: number,
+  scrollOffsetY: number,
+): number {
+  // Before the first layout pass we know nothing — don't claim progress.
+  if (contentHeight <= 0 || viewportHeight <= 0) return 0;
+
+  const maxScroll = contentHeight - viewportHeight;
+  if (maxScroll <= 0) return 1; // all of it is already on screen
+
+  return Math.min(Math.max(scrollOffsetY / maxScroll, 0), 1);
+}
+
+/** Progress past which the passage counts as read to the end. */
+export const READING_END_THRESHOLD = 0.95;
+
+/** A session may only be completed once the reader has reached the end. */
+export function canCompleteReading(scrollProgress: number): boolean {
+  return scrollProgress >= READING_END_THRESHOLD;
+}
+
+/** Whether the current scroll position counts as having reached the end. */
+export function hasReachedEnd(
+  contentHeight: number,
+  viewportHeight: number,
+  scrollOffsetY: number,
+): boolean {
+  if (contentHeight <= 0 || viewportHeight <= 0) return false;
+  return canCompleteReading(readingProgress(contentHeight, viewportHeight, scrollOffsetY));
 }
 
 /** Whether a session's wpm is trustworthy enough to include in speed averages. */
@@ -79,6 +165,17 @@ export function getSkimMessage(wordCount: number, timeTaken: number): string {
  * Composite score 0–100 weighted: 40% WPM (relative to benchmark), 60% comprehension.
  * Multiplied by difficulty factor to reward harder passages.
  */
+/**
+ * The highest score the formula can produce: the composite maxes at 100 before
+ * the difficulty multiplier, and the largest multiplier is 1.5.
+ *
+ * This is the arithmetic ceiling, not a cap that truncates anything — the
+ * clamp below has never once fired. It is kept as a guard so a change to the
+ * weights or multipliers fails loudly in the tests rather than silently
+ * inflating grades, and it is the same bound the Firestore rules enforce.
+ */
+export const MAX_ADJUSTED_SCORE = 150;
+
 export function calculateAdjustedScore(
   wpm: number,
   comprehensionScore: number,
@@ -88,16 +185,57 @@ export function calculateAdjustedScore(
   const composite = wpmNormalised * 0.4 + (comprehensionScore / 100) * 0.6;
   const raw = Math.round(composite * 100);
   const adjusted = Math.round(raw * DIFFICULTY_MULTIPLIERS[difficulty]);
-  return Math.min(adjusted, 150); // cap at 150 to reward advanced but not inflate unreasonably
+  return Math.min(adjusted, MAX_ADJUSTED_SCORE);
 }
 
+/**
+ * Grade bands, highest first. The single definition — demoSeed previously
+ * carried its own copy with S at 95, so demo data was graded on a different
+ * scale from every real session.
+ *
+ * S sits above what a beginner passage can reach: a flawless beginner session
+ * scores exactly 100 and earns an A. That is deliberate — S is meant to require
+ * a harder passage — and gradeThresholds.test.ts pins it so the choice is not
+ * lost to a later tweak of the weights.
+ */
+export const GRADE_THRESHOLDS: ReadonlyArray<{ min: number; grade: string }> = [
+  { min: 110, grade: 'S' },
+  { min: 85, grade: 'A' },
+  { min: 70, grade: 'B' },
+  { min: 55, grade: 'C' },
+  { min: 40, grade: 'D' },
+  { min: 0, grade: 'F' },
+];
+
 export function calculateGrade(adjustedScore: number): string {
-  if (adjustedScore >= 110) return 'S'; // exceptional — advanced passage + top performance
-  if (adjustedScore >= 85)  return 'A';
-  if (adjustedScore >= 70)  return 'B';
-  if (adjustedScore >= 55)  return 'C';
-  if (adjustedScore >= 40)  return 'D';
+  for (const { min, grade } of GRADE_THRESHOLDS) {
+    if (adjustedScore >= min) return grade;
+  }
   return 'F';
+}
+
+/** Grades best to worst. S is the top grade, so they do NOT sort as strings. */
+export const GRADE_ORDER = ['S', 'A', 'B', 'C', 'D', 'F'] as const;
+
+/** Rank of a grade; unknown or placeholder values rank worse than every grade. */
+function gradeRank(grade: string): number {
+  const i = (GRADE_ORDER as readonly string[]).indexOf(grade);
+  return i === -1 ? GRADE_ORDER.length : i;
+}
+
+/**
+ * Whether `grade` beats `against`.
+ *
+ * Comparing grades as strings puts 'A' before 'S' (65 < 83), which made an A
+ * look better than an S and quietly demoted a user's personal best.
+ */
+export function isBetterGrade(grade: string, against: string): boolean {
+  return gradeRank(grade) < gradeRank(against);
+}
+
+/** The better of a stored best grade and a new one. */
+export function bestGradeOf(current: string, candidate: string): string {
+  return isBetterGrade(candidate, current) ? candidate : current;
 }
 
 export function getGradeColor(grade: string): string {
@@ -153,7 +291,7 @@ export function buildSessionResult(
   const wpm = calculateWpm(wordCount, timeTaken);
   const comprehensionScore = calculateComprehension(correctAnswers, totalQuestions);
   const effectiveWpm = calculateEffectiveWpm(wpm, comprehensionScore);
-  const validity = classifyValidity(wpm, comprehensionScore);
+  const validity = classifyValidity(wpm, comprehensionScore, { wordCount, telemetry });
   const adjustedScore = calculateAdjustedScore(wpm, comprehensionScore, difficulty);
   const grade = calculateGrade(adjustedScore);
   return {

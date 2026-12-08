@@ -4,7 +4,6 @@ import {
   collection,
   doc,
   setDoc,
-  getDoc,
   getDocs,
   query,
   where,
@@ -15,14 +14,21 @@ import {
 import { db } from '../config/firebase';
 import { ProgressState, ReadingSession, SessionResult, UserStats } from '../types';
 import { calculateEffectiveWpm } from '../utils/scoring';
+import { computeStats, emptyStats } from '../utils/stats';
 import { logger } from '../utils/logger';
-import { DEMO_USER_ID, deriveDemoStats } from '../utils/demoSeed';
+import { DEMO_USER_ID } from '../utils/demoSeed';
 import { IS_DEMO_BUILD } from '../config/appMode';
 
 // Strategy:
-// - Precomputed stats at `stats/{userId}` (written by Cloud Function onSessionWritten)
-// - Recent sessions cached in AsyncStorage for offline & display
-// - No client-side aggregation of 1000+ sessions
+// - Recent sessions cached in AsyncStorage for offline & display, backed by a
+//   capped Firestore query
+// - Stats derived from those sessions (see utils/stats)
+//
+// The original design put a precomputed rollup at `stats/{userId}`, written by
+// the onSessionWritten Cloud Function, so the client never aggregated. That
+// function needs Blaze and is not deployed, so the rollup does not exist. If
+// it is ever deployed, prefer it over the derivation — it would cover all
+// sessions rather than the most recent page.
 
 /**
  * The demo reader is fully local: its sessions live in AsyncStorage and its
@@ -39,19 +45,6 @@ interface ProgressStore extends ProgressState {
 
 const CACHE_KEY   = '@readflow_sessions';
 const RECENT_LIMIT = 20;
-
-const emptyStats: UserStats = {
-  averageWpm: 0,
-  averageEffectiveWpm: 0,
-  averageComprehension: 0,
-  averageAdjustedScore: 0,
-  streak: 0,
-  totalSessions: 0,
-  lastSessionWpm: 0,
-  lastSessionDate: null,
-  bestWpm: 0,
-  bestGrade: '—',
-};
 
 type FirestoreSessionDoc = Omit<ReadingSession, 'id' | 'createdAt'> & {
   createdAt: Timestamp | string;
@@ -105,32 +98,12 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
     };
 
     const updated = [newSession, ...get().sessions];
-    const prev = get().stats;
 
-    // Incremental stats update — avoids client-side aggregation of all sessions.
-    // The authoritative stats live in Firestore (stats/{userId}), written by
-    // the onSessionWritten Cloud Function. This is an optimistic approximation.
-    const n = prev.totalSessions;
-    const fresh: UserStats = {
-      ...prev,
-      totalSessions: n + 1,
-      lastSessionWpm: result.wpm,
-      lastSessionDate: now,
-      averageWpm: n > 0 ? Math.round((prev.averageWpm * n + result.wpm) / (n + 1)) : result.wpm,
-      averageEffectiveWpm: n > 0
-        ? Math.round((prev.averageEffectiveWpm * n + result.effectiveWpm) / (n + 1))
-        : result.effectiveWpm,
-      averageComprehension: n > 0
-        ? Math.round((prev.averageComprehension * n + result.comprehensionScore) / (n + 1))
-        : result.comprehensionScore,
-      averageAdjustedScore: n > 0
-        ? Math.round((prev.averageAdjustedScore * n + result.adjustedScore) / (n + 1))
-        : result.adjustedScore,
-      bestWpm: Math.max(prev.bestWpm, result.wpm),
-      bestGrade: prev.bestGrade === '—' ? result.grade : result.grade < prev.bestGrade ? result.grade : prev.bestGrade,
-    };
-
-    set({ sessions: updated, stats: isLocalOnly(userId) ? deriveDemoStats(updated) : fresh });
+    // Derived from the sessions themselves. This used to be an incremental
+    // update seeded from `prev`, which came from the stats/{userId} rollup —
+    // a document that never exists, so the running totals started from zero
+    // on every launch and the streak was never recomputed at all.
+    set({ sessions: updated, stats: computeStats(updated) });
 
     // Persist to AsyncStorage cache
     try {
@@ -189,37 +162,22 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       // Firestore fetch below; Dashboard's HomeSkeleton will handle it.
     }
 
-    // Demo user is fully local — skip Firestore, and derive the stats from the
-    // seeded sessions, since there is no stats/{userId} document to read.
+    // Demo user is fully local — skip Firestore, but still derive stats from
+    // the seeded sessions. Returning here without deriving left the demo
+    // account showing a populated session list and chart beside a 0 streak,
+    // 0 sessions and an em-dash for every figure.
     if (isLocalOnly(userId)) {
-      set((state) => ({ stats: deriveDemoStats(state.sessions), isLoading: false }));
+      set((state) => ({ stats: computeStats(state.sessions), isLoading: false }));
       return;
     }
 
-    // 2. Fetch precomputed stats from stats/{userId} (O(1) read, no client aggregation).
-    //    This is the primary performance win: avoids fetching 1000+ sessions.
-    try {
-      const statsDoc = await getDoc(doc(db, 'stats', userId));
-      if (statsDoc.exists()) {
-        const data = statsDoc.data() as UserStats & { updatedAt?: unknown };
-        set({
-          stats: {
-            averageWpm: data.averageWpm ?? 0,
-            averageEffectiveWpm: data.averageEffectiveWpm ?? 0,
-            averageComprehension: data.averageComprehension ?? 0,
-            averageAdjustedScore: data.averageAdjustedScore ?? 0,
-            streak: data.streak ?? 0,
-            totalSessions: data.totalSessions ?? 0,
-            lastSessionWpm: data.lastSessionWpm ?? 0,
-            lastSessionDate: data.lastSessionDate ?? null,
-            bestWpm: data.bestWpm ?? 0,
-            bestGrade: data.bestGrade ?? '—',
-          },
-        });
-      }
-    } catch (err) {
-      logger.warn('[progress] stats fetch failed', err);
-    }
+    // NOTE: there used to be a getDoc on stats/{userId} here, described as the
+    // primary performance win. It is written only by the onSessionWritten
+    // Cloud Function, which needs Blaze and is not deployed, so the document
+    // never exists — the read was a guaranteed miss on every load, and its
+    // absence left every figure at 0. Stats are derived from the sessions
+    // below instead. If the functions are ever deployed, prefer the rollup
+    // here and fall back to the derivation.
 
     // 3. Fetch recent sessions (display only — not for aggregation).
     //    Limited to RECENT_LIMIT items so the dashboard and analytics
@@ -242,7 +200,8 @@ export const useProgressStore = create<ProgressStore>((set, get) => ({
       logger.warn('[progress] Firestore sync failed — showing cached data', err);
     }
 
-    set({ isLoading: false });
+    // Derive stats from whatever sessions we ended up with — cache or server.
+    set((state) => ({ stats: computeStats(state.sessions), isLoading: false }));
   },
 
   getStats: () => get().stats,
