@@ -12,6 +12,7 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import * as admin from "firebase-admin";
 import * as Sentry from "@sentry/node";
 import Anthropic from "@anthropic-ai/sdk";
+import type { DifficultyLevel, ReadingSession } from "@readflow/shared";
 
 admin.initializeApp();
 
@@ -26,7 +27,16 @@ setGlobalOptions({ region: "us-central1", maxInstances: 10 });
 const anthropicKey = defineSecret("ANTHROPIC_API_KEY");
 const MODEL = "claude-sonnet-4-6";
 
-type Difficulty = "beginner" | "intermediate" | "advanced";
+/** The fields of a stored session this rollup actually reads. */
+type WeeklySession = Pick<
+  ReadingSession,
+  "wpm" | "comprehensionScore" | "difficultyLevel" | "grade"
+>;
+
+// Difficulty and session shapes come from @readflow/shared: these functions
+// read and write the same Firestore documents the client does, so a local
+// copy of the union was a third definition free to drift.
+type Difficulty = DifficultyLevel;
 
 const TARGET_WORDS: Record<Difficulty, number> = {
   beginner: 200,
@@ -274,7 +284,8 @@ export const generateWeeklyReview = onCall(
         .orderBy("createdAt", "desc")
         .get();
 
-      const sessions = snapshot.docs.map((d) => d.data());
+      // Cast at the Firestore boundary — document data is untyped there.
+      const sessions = snapshot.docs.map((d) => d.data() as WeeklySession);
 
       if (sessions.length === 0) {
         return {
@@ -290,8 +301,12 @@ export const generateWeeklyReview = onCall(
         `Session ${i + 1}: WPM=${s.wpm}, Comprehension=${s.comprehensionScore}%, Difficulty=${s.difficultyLevel}, Grade=${s.grade}`
       ).join("\n");
 
-      const avgWpm = Math.round(sessions.reduce((sum: number, s: any) => sum + s.wpm, 0) / sessions.length);
-      const avgComp = Math.round(sessions.reduce((sum: number, s: any) => sum + s.comprehensionScore, 0) / sessions.length);
+      const avgWpm = Math.round(
+        sessions.reduce((sum: number, s: WeeklySession) => sum + s.wpm, 0) / sessions.length,
+      );
+      const avgComp = Math.round(
+        sessions.reduce((sum: number, s: WeeklySession) => sum + s.comprehensionScore, 0) / sessions.length,
+      );
 
       const prompt = `You are reading coach for ReadFlow. A user completed ${sessions.length} reading sessions this week. Here are their results:
 

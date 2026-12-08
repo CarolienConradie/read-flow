@@ -1,9 +1,9 @@
 {
   "name": "readflow",
   "license": "MIT",
-
   "version": "1.0.0",
   "private": true,
+  "packageManager": "npm@10.9.8",
   "description": "ReadFlow - AI-powered reading trainer monorepo",
   "workspaces": [
     "mobile",
@@ -16,10 +16,13 @@
     "test": "turbo run test",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "clean": "turbo run clean"
+    "clean": "turbo run clean",
+    "test:rules": "firebase emulators:exec --only firestore --project readflow-rules-test \"node --test firestore-tests/rules.test.mjs firestore-tests/indexes.test.mjs\""
   },
   "devDependencies": {
     "@babel/runtime": "^8.0.0",
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.14.0",
     "turbo": "^2.0.0"
   },
   "engines": {

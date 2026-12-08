@@ -10,6 +10,25 @@ const htmlPath = resolve(__dirname, '..', outDir, 'index.html');
 
 let html = readFileSync(htmlPath, 'utf-8');
 
+/**
+ * String-replace that refuses to no-op.
+ *
+ * Every injection below is a literal match against Expo's exported HTML. If
+ * Expo's template shifts by a character the match silently does nothing, and
+ * the build still exits 0 having printed "PWA tags injected" — so the manifest
+ * link, the service-worker registration or the viewport can all go missing
+ * with no test and no CI signal. Fail the build instead.
+ */
+function mustReplace(haystack, needle, replacement, what) {
+  if (!haystack.includes(needle)) {
+    throw new Error(
+      `inject-pwa: could not inject ${what} — Expo's HTML no longer contains:\n  ${needle}\n` +
+        'The exported template has changed; update this script.',
+    );
+  }
+  return haystack.replace(needle, replacement);
+}
+
 const pwaMeta = `
     <meta name="theme-color" content="#2D2926" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -17,38 +36,24 @@ const pwaMeta = `
     <meta name="apple-mobile-web-app-title" content="ReadFlow" />
     <meta name="description" content="Read better. Remember more." />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/icon.png" />`;
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />`;
 
 const swScript = `\n    <script src="/register-sw.js"></script>`;
 
 const bgStyle = `\n      body { background-color: #F5F3EF; overscroll-behavior-y: contain; }`;
 
-html = html.replace('<title>Reading Flow</title>', '<title>ReadFlow</title>' + pwaMeta);
-html = html.replace('</body>', swScript + '\n  </body>');
+html = mustReplace(html, '<title>Reading Flow</title>', '<title>ReadFlow</title>' + pwaMeta, 'title + PWA meta tags');
+html = mustReplace(html, '</body>', swScript + '\n  </body>', 'service-worker registration');
 html = html.replace('body {\n        overflow: hidden;\n      }', 'body {\n        overflow: hidden;\n      }' + bgStyle);
-html = html.replace(
+// No maximum-scale / user-scalable=no: blocking pinch-zoom fails WCAG 2.1
+// SC 1.4.4 (Resize Text), which matters more here than anywhere — this is a
+// reading app. viewport-fit=cover is kept for the notch.
+html = mustReplace(
+  html,
   'width=device-width, initial-scale=1, shrink-to-fit=no',
-  'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover'
+  'width=device-width,initial-scale=1,viewport-fit=cover',
+  'viewport meta tag',
 );
 
 writeFileSync(htmlPath, html);
 console.log(`PWA tags injected into ${outDir}/index.html`);
-
-// Patch import.meta.env in the JS bundle (zustand uses it, breaks non-module scripts)
-import { readdirSync } from 'fs';
-const jsDir = resolve(__dirname, '..', outDir, '_expo/static/js/web');
-try {
-  for (const file of readdirSync(jsDir)) {
-    if (!file.endsWith('.js')) continue;
-    const jsPath = resolve(jsDir, file);
-    let js = readFileSync(jsPath, 'utf-8');
-    if (js.includes('import.meta.env')) {
-      js = js.replaceAll('import.meta.env?import.meta.env.MODE:void 0', '"production"');
-      js = js.replaceAll('import.meta.env', '({MODE:"production"})');
-      writeFileSync(jsPath, js);
-      console.log(`Patched import.meta.env in ${file}`);
-    }
-  }
-} catch (e) {
-  console.log('JS patch skipped:', e.message);
-}

@@ -3,30 +3,92 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // `is number` rather than `is int`: the JS SDK's choice between integer and
+    // double encoding is an implementation detail, and a false rejection here
+    // silently loses a finished session. Strings, booleans and objects are
+    // still refused, which is what this is guarding against.
+    function inRange(v, lo, hi) {
+      return v is number && v >= lo && v <= hi;
+    }
+
+    // All scoring happens on the client, so these rules are the only place a
+    // forged number can be stopped. Bounds are the widest values the app can
+    // legitimately produce, not tight assertions:
+    //   - adjustedScore maxes at 150 by construction (composite <= 100 x 1.5)
+    //   - comprehension is a percentage
+    //   - wpm can be genuinely huge on a short passage finished in a second
+    //     (244 words in 1s is ~14,600), which the validity classifier is
+    //     responsible for flagging, not the rules
+    function validSession(d) {
+      return d.keys().hasOnly([
+               'userId', 'passageId', 'wpm', 'comprehensionScore', 'timeTaken',
+               'difficultyLevel', 'adjustedScore', 'grade', 'effectiveWpm',
+               'validity', 'regressions', 'timeToFirstScrollMs', 'createdAt'
+             ])
+          && d.keys().hasAll([
+               'userId', 'passageId', 'wpm', 'comprehensionScore', 'timeTaken',
+               'difficultyLevel', 'adjustedScore', 'grade', 'effectiveWpm',
+               'validity', 'regressions', 'timeToFirstScrollMs', 'createdAt'
+             ])
+          && d.userId is string && d.userId.size() > 0 && d.userId.size() < 200
+          && d.passageId is string && d.passageId.size() > 0 && d.passageId.size() < 200
+          && inRange(d.wpm, 0, 50000)
+          && inRange(d.effectiveWpm, 0, 50000)
+          && inRange(d.comprehensionScore, 0, 100)
+          && inRange(d.adjustedScore, 0, 150)
+          && inRange(d.timeTaken, 0, 86400)
+          && inRange(d.regressions, 0, 100000)
+          && inRange(d.timeToFirstScrollMs, 0, 86400000)
+          && d.difficultyLevel in ['beginner', 'intermediate', 'advanced']
+          && d.grade in ['S', 'A', 'B', 'C', 'D', 'F']
+          && d.validity in ['valid', 'too_fast', 'too_slow', 'low_comprehension']
+          && d.createdAt is timestamp
+          // No backdating far into the past or any dating into the future. The
+          // past window is generous because Firestore replays writes queued
+          // offline with their original timestamp.
+          && d.createdAt <= request.time + duration.value(5, 'm')
+          && d.createdAt >= request.time - duration.value(365, 'd');
+    }
+
     // Reading sessions — a user may only touch their own.
     match /sessions/{sessionId} {
-      allow read, update, delete: if request.auth != null
-                                  && request.auth.uid == resource.data.userId;
-      allow create: if request.auth != null
-                    && request.auth.uid == request.resource.data.userId;
+      allow read, delete: if signedIn()
+                          && request.auth.uid == resource.data.userId;
+
+      allow create: if signedIn()
+                    && request.auth.uid == request.resource.data.userId
+                    && validSession(request.resource.data);
+
+      // `update` must check the post-image too. Validating only
+      // resource.data (the existing doc) let the owner rewrite userId and
+      // hand the document to another account, injecting a forged session
+      // into that user's history where it feeds their averages and streak.
+      allow update: if signedIn()
+                    && request.auth.uid == resource.data.userId
+                    && request.resource.data.userId == resource.data.userId
+                    && validSession(request.resource.data);
     }
 
     // Passage library — readable by any signed-in user; never writable from the
     // client. Seeding and AI generation write via the Admin SDK / Cloud Functions,
     // which bypass these rules. This keeps the content library tamper-proof.
     match /passages/{passageId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if false;
     }
     match /questions/{questionId} {
-      allow read: if request.auth != null;
+      allow read: if signedIn();
       allow write: if false;
     }
 
     // Precomputed stats — readable by the owning user; written by Cloud Functions
     // (which bypass these rules via the Admin SDK).
     match /stats/{userId} {
-      allow read: if request.auth != null
+      allow read: if signedIn()
                   && request.auth.uid == userId;
       allow write: if false;
     }

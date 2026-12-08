@@ -31,12 +31,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Restore Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+
       - name: Build functions
         run: npm run build --workspace=functions
 
       - name: Build web
         run: npm run build:web --workspace=mobile
         env:
+          # Unlike ci.yml these are the real values, with no placeholder
+          # fallback: a deploy must never ship a bundle pointing at ci-project.
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ secrets.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN }}
           EXPO_PUBLIC_FIREBASE_PROJECT_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_PROJECT_ID }}
@@ -51,10 +61,13 @@ jobs:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         # firebase.json has two hosting targets; this job ships the invite-only
         # app. The public demo (`npm run deploy:demo` in mobile/) is deployed by hand.
-        run: npx firebase-tools deploy --only hosting:app,firestore:rules
+        run: npx --yes firebase-tools@15 deploy --only hosting:app,firestore:rules,firestore:indexes
 
       - name: Deploy preview to Firebase
-        if: github.event_name == 'pull_request'
+        # Fork PRs get no secrets, so FIREBASE_TOKEN is empty and the deploy
+        # fails with a credentials error that looks like a broken pipeline
+        # rather than an expected limitation. Skip it for them.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: npx firebase-tools hosting:channel:deploy pr-${{ github.event.number }} --only app --expires 7d
+        run: npx --yes firebase-tools@15 hosting:channel:deploy pr-${{ github.event.number }} --only app --expires 7d

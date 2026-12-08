@@ -9,6 +9,7 @@ import {
   Platform,
   type NativeSyntheticEvent,
   type NativeScrollEvent,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { logger } from '../utils/logger';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +21,15 @@ import { Colors, Typography, Spacing, Radii } from '../constants/theme';
 import { useSessionStore } from '../store';
 import { ProgressBar } from '../components/common';
 import { useTimer } from '../hooks/useTimer';
-import { formatTimeClock, isSkimSpeed, buildSessionResult } from '../utils/scoring';
+import { useReducedMotion, durationFor } from '../hooks/useReducedMotion';
+import {
+  formatTimeClock,
+  isSkimSpeed,
+  buildSessionResult,
+  canCompleteReading,
+  readingProgress,
+  hasReachedEnd,
+} from '../utils/scoring';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 type Route = RouteProp<SessionStackParamList, 'Reading'>;
@@ -36,6 +45,7 @@ export default function ReadingScreen() {
   const route = useRoute<Route>();
   const { passage, questions: passedQuestions } = route.params;
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
 
   const { startSession, endSession, pauseSession, resumeSession, autoSave, clearAutoSave, questionsByPassage } = useSessionStore();
   const { elapsed, isPaused, start, toggle, stop } = useTimer();
@@ -58,14 +68,29 @@ export default function ReadingScreen() {
   const regressionsRef      = useRef(0);   // count of meaningful scroll-backs (re-reading)
   const lastProgressRef     = useRef(0);   // last scroll progress, to detect backward moves
 
+  // ── Scroll geometry ──
+  // Tracked from onLayout / onContentSizeChange as well as onScroll, because a
+  // passage that fits the viewport is never scrolled and so emits no scroll
+  // event at all (RF-02). Without these, the reader could never finish.
+  const viewportHeight = useRef(0);
+  const contentHeight  = useRef(0);
+  const endReachedRef  = useRef(false);  // guards the one-shot celebration haptic
+
   // Fade in passage and start session
   useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start(() => {
+    let mounted = true;
+    Animated.timing(fadeAnim, { toValue: 1, duration: durationFor(reducedMotion, 500), useNativeDriver: true }).start(() => {
+      // Exiting during the fade already ran useTimer's unmount cleanup, so
+      // starting the timer here would create an interval nothing ever clears —
+      // it would tick for the life of the app, and setState on a dead component.
+      if (!mounted) return;
       sessionStartedAt.current = Date.now();
       startSession();
       start();
     });
     return () => {
+      mounted = false;
+      fadeAnim.stopAnimation();
       if (hideTimer.current) clearTimeout(hideTimer.current);
     };
     // Mount-only: start the timer and session exactly once.
@@ -77,12 +102,12 @@ export default function ReadingScreen() {
     if (hideTimer.current) clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => {
       if (!isPaused) {
-        Animated.timing(controlsOpacity, { toValue: 0, duration: 600, useNativeDriver: true }).start();
+        Animated.timing(controlsOpacity, { toValue: 0, duration: durationFor(reducedMotion, 600), useNativeDriver: true }).start();
         setShowControls(false);
         setShowFontPanel(false);
       }
     }, 4000);
-  }, [isPaused, controlsOpacity]);
+  }, [isPaused, controlsOpacity, reducedMotion]);
 
   useEffect(() => {
     scheduleHideControls();
@@ -91,10 +116,10 @@ export default function ReadingScreen() {
   }, []);
 
   const showControlsNow = useCallback(() => {
-    Animated.timing(controlsOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    Animated.timing(controlsOpacity, { toValue: 1, duration: durationFor(reducedMotion, 200), useNativeDriver: true }).start();
     setShowControls(true);
     scheduleHideControls();
-  }, [scheduleHideControls, controlsOpacity]);
+  }, [scheduleHideControls, controlsOpacity, reducedMotion]);
 
   // Auto-save
   useEffect(() => {
@@ -111,7 +136,7 @@ export default function ReadingScreen() {
   useEffect(() => {
     if (isPaused) {
       pauseSession();
-      Animated.timing(controlsOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+      Animated.timing(controlsOpacity, { toValue: 1, duration: durationFor(reducedMotion, 200), useNativeDriver: true }).start();
       setShowControls(true);
       if (hideTimer.current) clearTimeout(hideTimer.current);
     } else {
@@ -127,12 +152,44 @@ export default function ReadingScreen() {
   useEffect(() => {
     Animated.timing(fontPanelOpacity, {
       toValue: showFontPanel ? 1 : 0,
-      duration: 200,
+      duration: durationFor(reducedMotion, 200),
       useNativeDriver: true,
     }).start();
-  }, [showFontPanel, fontPanelOpacity]);
+  }, [showFontPanel, fontPanelOpacity, reducedMotion]);
+
+  /** Record progress, and latch `reachedEnd` the first time it crosses. */
+  const markProgress = useCallback((progress: number, celebrate: boolean) => {
+    setScrollProgress(progress);
+    if (!canCompleteReading(progress) || endReachedRef.current) return;
+    endReachedRef.current = true;
+    setReachedEnd(true);
+    if (celebrate) {
+      try { notifySuccess(); } catch (err) { logger.debug('haptics failed', err); }
+    }
+  }, []);
+
+  /**
+   * A passage that fits the viewport is already fully read. At offset 0 this is
+   * only true for non-scrollable content; scrollable content stays at 0 and is
+   * driven by onScroll instead.
+   */
+  const recheckFit = useCallback(() => {
+    if (!hasReachedEnd(contentHeight.current, viewportHeight.current, 0)) return;
+    markProgress(1, false); // no scrolling happened, so no celebration haptic
+  }, [markProgress]);
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    viewportHeight.current = e.nativeEvent.layout.height;
+    recheckFit();
+  };
+
+  const handleContentSizeChange = (_w: number, h: number) => {
+    contentHeight.current = h;
+    recheckFit();
+  };
 
   const handleFinished = async () => {
+    if (!reachedEnd) return;
     try { await impactMedium(); } catch {}
     const timeTaken = stop();
     endSession();
@@ -170,25 +227,26 @@ export default function ReadingScreen() {
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    const maxScroll = contentSize.height - layoutMeasurement.height;
-    if (maxScroll <= 0) return;
-    const clamped = Math.min(Math.max(contentOffset.y / maxScroll, 0), 1);
+    contentHeight.current  = contentSize.height;
+    viewportHeight.current = layoutMeasurement.height;
+
+    const progress = readingProgress(
+      contentSize.height,
+      layoutMeasurement.height,
+      contentOffset.y,
+    );
 
     // Telemetry: time from session start to first real scroll
-    if (timeToFirstScrollMs.current === 0 && clamped > 0.01 && sessionStartedAt.current > 0) {
+    if (timeToFirstScrollMs.current === 0 && progress > 0.01 && sessionStartedAt.current > 0) {
       timeToFirstScrollMs.current = Date.now() - sessionStartedAt.current;
     }
     // Telemetry: count meaningful scroll-backs (a positive signal of careful reading)
-    if (clamped < lastProgressRef.current - 0.03) {
+    if (progress < lastProgressRef.current - 0.03) {
       regressionsRef.current += 1;
     }
-    lastProgressRef.current = clamped;
+    lastProgressRef.current = progress;
 
-    setScrollProgress(clamped);
-    if (clamped >= 0.95 && !reachedEnd) {
-      setReachedEnd(true);
-      try { notifySuccess(); } catch (err) { logger.debug('haptics failed', err); }
-    }
+    markProgress(progress, true);
   };
 
   const diffColor = passage.difficultyLevel === 'advanced'
@@ -213,12 +271,30 @@ export default function ReadingScreen() {
         style={[styles.topBar, { opacity: controlsOpacity, paddingTop: insets.top + 8 }]}
         pointerEvents={showControls ? 'auto' : 'none'}
       >
-        <TouchableOpacity onPress={handleExit} style={styles.iconBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <Text style={styles.exitText}>✕</Text>
+        <TouchableOpacity
+          onPress={handleExit}
+          style={styles.iconBtn}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Exit reading session"
+          accessibilityHint="Discards this session and returns to the previous screen"
+        >
+          <Text style={styles.exitText} importantForAccessibility="no">✕</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={handleTogglePause} style={styles.timerBtn} activeOpacity={0.8}>
-          <Text style={styles.timerText}>{formatTimeClock(elapsed)}</Text>
+        <TouchableOpacity
+          onPress={handleTogglePause}
+          style={styles.timerBtn}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isPaused
+              ? `Paused at ${formatTimeClock(elapsed)}. Resume reading`
+              : `Reading for ${formatTimeClock(elapsed)}. Pause`
+          }
+          accessibilityState={{ selected: isPaused }}
+        >
+          <Text style={styles.timerText} importantForAccessibility="no">{formatTimeClock(elapsed)}</Text>
           {isPaused && (
             <View style={styles.pausedBadge}>
               <Text style={styles.pausedText}>PAUSED</Text>
@@ -226,8 +302,15 @@ export default function ReadingScreen() {
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => { setShowFontPanel(p => !p); showControlsNow(); }} style={styles.iconBtn}>
-          <Text style={styles.fontSizeIcon}>Aa</Text>
+        <TouchableOpacity
+          onPress={() => { setShowFontPanel(p => !p); showControlsNow(); }}
+          style={styles.iconBtn}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Text size"
+          accessibilityState={{ expanded: showFontPanel }}
+        >
+          <Text style={styles.fontSizeIcon} importantForAccessibility="no">Aa</Text>
         </TouchableOpacity>
       </Animated.View>
 
@@ -242,6 +325,9 @@ export default function ReadingScreen() {
               key={size}
               style={[styles.fontBtn, fontSizeIdx === i && styles.fontBtnActive]}
               onPress={() => { setFontSizeIdx(i as FontSizeIndex); selection(); }}
+              accessibilityRole="radio"
+              accessibilityLabel={`Text size ${i + 1} of ${FONT_SIZES.length}`}
+              accessibilityState={{ selected: fontSizeIdx === i }}
             >
               <Text style={[styles.fontBtnText, { fontSize: size - 4 }, fontSizeIdx === i && styles.fontBtnTextActive]}>
                 Aa
@@ -252,10 +338,16 @@ export default function ReadingScreen() {
       </Animated.View>
 
       {/* Tap anywhere to reveal controls */}
+      {/* Tap anywhere to reveal the controls. Hidden from assistive tech: it
+          spans the screen, so exposing it would put an unlabelled button over
+          the passage and swallow the reader's own gestures. The controls it
+          reveals are reachable directly. */}
       <TouchableOpacity
         style={StyleSheet.absoluteFillObject}
         onPress={showControlsNow}
         activeOpacity={1}
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
       />
 
       {/* Passage */}
@@ -268,6 +360,8 @@ export default function ReadingScreen() {
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={handleScroll}
+        onLayout={handleLayout}
+        onContentSizeChange={handleContentSizeChange}
         scrollEnabled={!isPaused}
         testID="reading-scroll"
       >
@@ -292,8 +386,14 @@ export default function ReadingScreen() {
       {/* Pause overlay */}
       {isPaused && (
         <View style={styles.pauseOverlay}>
-          <TouchableOpacity onPress={handleTogglePause} style={styles.resumeButton} activeOpacity={0.85}>
-            <Text style={styles.resumeIcon}>▶</Text>
+          <TouchableOpacity
+            onPress={handleTogglePause}
+            style={styles.resumeButton}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Resume reading"
+          >
+            <Text style={styles.resumeIcon} importantForAccessibility="no">▶</Text>
             <Text style={styles.resumeText}>Tap to Resume</Text>
           </TouchableOpacity>
         </View>
@@ -304,8 +404,16 @@ export default function ReadingScreen() {
         <TouchableOpacity
           style={[styles.finishBtn, !reachedEnd && styles.finishBtnDim]}
           onPress={handleFinished}
+          disabled={!reachedEnd}
           activeOpacity={0.85}
           testID="finish-reading-button"
+          accessibilityRole="button"
+          accessibilityLabel={
+            reachedEnd
+              ? "I've finished reading"
+              : `Read to the end to continue. ${Math.round(scrollProgress * 100)} percent read`
+          }
+          accessibilityState={{ disabled: !reachedEnd }}
         >
           <Text style={styles.finishBtnText}>
             {reachedEnd ? "I've Finished Reading →" : 'Read to the end to continue'}
@@ -330,7 +438,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing['2xl'], paddingBottom: Spacing.sm,
     backgroundColor: Colors.background + 'F2',
   },
-  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  // 44x44 is the iOS HIG minimum and WCAG 2.5.5 Target Size (Level AAA);
+  // Android asks for 48dp. These were 36x36.
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   exitText: { fontSize: Typography.fontSizes.base, color: Colors.textSecondary },
   fontSizeIcon: { fontSize: Typography.fontSizes.sm, color: Colors.textSecondary, fontWeight: Typography.fontWeights.semibold },
 
@@ -363,7 +473,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1, shadowRadius: 8, elevation: 6,
   },
   fontBtn: {
-    width: 40, height: 36, alignItems: 'center', justifyContent: 'center',
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
     borderRadius: Radii.md,
   },
   fontBtnActive: { backgroundColor: Colors.primary },

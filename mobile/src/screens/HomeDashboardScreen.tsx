@@ -27,6 +27,7 @@ import { isDue, withinLastDays, daysElapsedAtLeast } from '../utils/dates';
 import { generateWeeklyReview, AI_FEATURES_ENABLED } from '../services/aiService';
 import { AI_OFF_IN_DEMO_MESSAGE } from '../config/appMode';
 import ReviewSession from './ReviewSession';
+import { logger } from '../utils/logger';
 
 type Nav = BottomTabNavigationProp<MainTabParamList>;
 
@@ -132,7 +133,8 @@ export default function HomeDashboardScreen() {
     try {
       const review = await generateWeeklyReview();
       setAiReview(review);
-    } catch {
+    } catch (err) {
+      logger.error('[ai] generateWeeklyReview failed', err);
       Alert.alert('Weekly review unavailable', 'Could not generate your review right now. Try again later.');
     } finally {
       setAiReviewLoading(false);

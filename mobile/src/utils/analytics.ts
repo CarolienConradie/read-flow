@@ -1,4 +1,6 @@
 import { ReadingSession, DifficultyLevel, PassageCategory } from '../types';
+import { localDateStr } from './dates';
+import { sessionDays } from './streak';
 
 export interface WeeklyStats {
   weekLabel: string;       // "May 19–25"
@@ -127,7 +129,7 @@ export function computeAnalytics(sessions: ReadingSession[]): PerformanceMetrics
   // Consistency: % of last 30 days with ≥1 session
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400000);
   const recentSessions = sessions.filter(s => new Date(s.createdAt) >= thirtyDaysAgo);
-  const activeDays = new Set(recentSessions.map(s => s.createdAt.split('T')[0])).size;
+  const activeDays = sessionDays(recentSessions).size;
   const consistencyScore = Math.round((activeDays / 30) * 100);
 
   // Avg session duration
@@ -222,7 +224,10 @@ export function computeAnalytics(sessions: ReadingSession[]): PerformanceMetrics
   // Daily activity (last 30 days)
   const dailyMap = new Map<string, number[]>();
   for (const s of recentSessions) {
-    const day = s.createdAt.split('T')[0];
+    // Local calendar day, not a slice of the UTC timestamp — otherwise a
+    // 01:00 session in UTC+2 is attributed to the previous day, and the
+    // heatmap disagrees with the streak about which days were active.
+    const day = localDateStr(new Date(s.createdAt));
     if (!dailyMap.has(day)) dailyMap.set(day, []);
     dailyMap.get(day)!.push(s.wpm);
   }

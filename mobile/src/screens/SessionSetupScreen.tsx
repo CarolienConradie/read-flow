@@ -22,6 +22,7 @@ import { Button } from '../components/common';
 import { recommendDifficulty } from '../utils/adaptiveDifficulty';
 import { generatePassage, AI_FEATURES_ENABLED } from '../services/aiService';
 import { AI_OFF_IN_DEMO_MESSAGE } from '../config/appMode';
+import { logger } from '../utils/logger';
 
 type Nav = NativeStackNavigationProp<SessionStackParamList>;
 
@@ -154,7 +155,8 @@ export default function SessionSetupScreen() {
         Animated.timing(customiseAnim, { toValue: 0, duration: 200, useNativeDriver: false }),
         Animated.timing(aiFadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
       ]).start();
-    } catch {
+    } catch (err) {
+      logger.error('[ai] generatePassage failed', err);
       Alert.alert('Generation failed', 'Could not generate passage. Please try again.');
     } finally {
       setAiGenerating(false);

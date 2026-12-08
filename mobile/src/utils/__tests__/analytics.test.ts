@@ -68,3 +68,38 @@ describe('computeAnalytics', () => {
     expect(labels).toContain('Evening');
   });
 });
+
+describe('day grouping uses local calendar days', () => {
+  // RF-33: these used to slice the UTC ISO string, so a session just after
+  // local midnight in a positive-offset zone was attributed to the previous
+  // day — the consistency score and heatmap then disagreed with the streak.
+  const justAfterLocalMidnight = new Date('2026-10-06T00:30:00');
+
+  // dailyActivity covers only recent days, so pin "now" to that day: with the
+  // real clock these started failing once 2026-10-06 fell out of the window.
+  beforeAll(() => {
+    jest.useFakeTimers({ now: new Date('2026-10-06T23:45:00'), doNotFake: ['nextTick', 'setImmediate'] });
+  });
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
+  const session = {
+    id: 's1', userId: 'u', passageId: 'p', wpm: 250, comprehensionScore: 80,
+    timeTaken: 60, difficultyLevel: 'beginner' as const, adjustedScore: 80,
+    grade: 'B', createdAt: justAfterLocalMidnight.toISOString(),
+  };
+
+  it('attributes a just-after-midnight session to the local day', () => {
+    const { dailyActivity } = computeAnalytics([session]);
+    expect(dailyActivity.map((d) => d.date)).toContain('2026-10-06');
+  });
+
+  it('counts two sessions on the same local day as one active day', () => {
+    const later = { ...session, id: 's2', createdAt: new Date('2026-10-06T23:30:00').toISOString() };
+    const { dailyActivity } = computeAnalytics([session, later]);
+    const forThatDay = dailyActivity.filter((d) => d.date === '2026-10-06');
+    expect(forThatDay).toHaveLength(1);
+    expect(forThatDay[0].sessionCount).toBe(2);
+  });
+});

@@ -23,6 +23,9 @@ interface ButtonProps {
   labelStyle?: TextStyle;
   fullWidth?: boolean;
   testID?: string;
+  /** Overrides the announced name when the visible label is not descriptive. */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
 export default function Button({
@@ -36,6 +39,8 @@ export default function Button({
   labelStyle,
   fullWidth = false,
   testID,
+  accessibilityLabel,
+  accessibilityHint,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
 
@@ -45,6 +50,12 @@ export default function Button({
       disabled={isDisabled}
       activeOpacity={0.75}
       testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      // Announces "dimmed"/"disabled" and, while loading, "busy" — without
+      // this a screen reader offers a button that silently does nothing.
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={[
         styles.base,
         styles[variant],

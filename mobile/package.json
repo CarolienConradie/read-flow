@@ -7,14 +7,15 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "build": "npm run build:web",
     "build:web": "expo export --platform web && node scripts/inject-pwa.mjs",
     "build:demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo && node scripts/inject-pwa.mjs dist-demo",
-    "deploy:demo": "npm run build:demo && npx firebase-tools deploy --only hosting:demo",
+    "deploy:demo": "npm run build:demo && npx --yes firebase-tools@15 deploy --only hosting:demo",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage",
+    "test": "TZ=Africa/Johannesburg jest",
+    "test:watch": "TZ=Africa/Johannesburg jest --watch",
+    "test:coverage": "TZ=Africa/Johannesburg jest --coverage",
     "detox:build": "npx expo run:ios --configuration Debug",
     "detox:build:android": "npx expo run:android --variant Debug",
     "detox:test": "detox test --configuration ios.sim.debug --cleanup",
@@ -27,6 +28,8 @@
     "@react-navigation/bottom-tabs": "^7.0.0",
     "@react-navigation/native": "^7.0.0",
     "@react-navigation/native-stack": "^7.0.0",
+    "@readflow/shared": "*",
+    "@sentry/browser": "^10.64.0",
     "@sentry/react-native": "^8.18.0",
     "@shopify/flash-list": "^2.3.2",
     "babel-preset-expo": "~54.0.10",
@@ -50,18 +53,6 @@
     "react-native-web": "^0.21.2",
     "zod": "^3.23.8",
     "zustand": "^5.0.0"
-  },
-  "jest": {
-    "preset": "jest-expo",
-    "testPathIgnorePatterns": [
-      "e2e/"
-    ],
-    "transformIgnorePatterns": [
-      "node_modules/(?!(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@react-navigation/.*|@react-native-async-storage/.*|react-native-svg|react-native-safe-area-context|react-native-screens|zustand|react-hook-form|@sentry)/"
-    ],
-    "moduleNameMapper": {
-      "@/(.*)": "<rootDir>/src/$1"
-    }
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",
