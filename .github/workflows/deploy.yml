@@ -40,7 +40,9 @@ jobs:
             turbo-${{ runner.os }}-
 
       - name: Build functions
-        run: npm run build --workspace=functions
+        # Through turbo, so @readflow/shared (which the functions import types
+        # from) is built first.
+        run: npx turbo run build --filter=readflow-functions
 
       - name: Build web
         run: npm run build:web --workspace=mobile
